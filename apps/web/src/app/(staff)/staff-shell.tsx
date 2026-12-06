@@ -23,6 +23,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { useStaffRealtime } from '@/lib/realtime';
 import { useLogout, useSession } from '@/lib/session';
 import { cn } from '@/lib/utils';
 
@@ -37,12 +38,15 @@ const ICONS: Record<string, LucideIcon> = {
   '/disponibilidad': ToggleRight,
 };
 
+const FULL_BLEED = ['/cocina'];
+
 export function StaffShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { data: user, isPending } = useSession();
   const logout = useLogout();
   const [menuOpen, setMenuOpen] = useState(false);
+  useStaffRealtime(Boolean(user));
 
   useEffect(() => {
     if (!isPending && !user) {
@@ -61,6 +65,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
   const allowed = canAccessRoute(user.role, pathname);
   const branch = user.branches[0];
   const active = activeRoute(pathname);
+  const fullBleed = allowed && FULL_BLEED.some((p) => pathname.startsWith(p));
   const onLogout = () => logout.mutate(undefined, { onSettled: () => router.replace('/login') });
 
   const nav = (onNavigate?: () => void) => (
@@ -165,7 +170,8 @@ export function StaffShell({ children }: { children: ReactNode }) {
         {nav()}
       </nav>
 
-      <main className="min-w-0 px-4 pt-5 pb-10 sm:p-8">
+      {/* La cocina ocupa todo el alto y el ancho, sin márgenes (pantalla de tablet). */}
+      <main className={cn('min-w-0', fullBleed ? 'flex flex-col' : 'px-4 pt-5 pb-10 sm:p-8')}>
         {allowed ? (
           children
         ) : (

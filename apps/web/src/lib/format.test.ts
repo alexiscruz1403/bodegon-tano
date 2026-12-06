@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   formatAgo,
+  formatClock,
   formatAmountInput,
   formatDateTime,
   formatTime,
@@ -49,5 +50,14 @@ describe('fechas', () => {
     expect(formatAgo('2026-12-05T11:59:40Z', now)).toBe('recién');
     expect(formatAgo('2026-12-05T11:55:00Z', now)).toBe('hace 5 min');
     expect(formatAgo('2026-12-05T09:30:00Z', now)).toBe('hace 2 h');
+  });
+});
+
+describe('formatClock', () => {
+  it('muestra minutos y segundos sin tope de una hora', () => {
+    expect(formatClock(0)).toBe('0:00');
+    expect(formatClock(75)).toBe('1:15');
+    expect(formatClock(3725)).toBe('62:05');
+    expect(formatClock(-3)).toBe('0:00');
   });
 });

@@ -1,12 +1,8 @@
 import type { Metadata } from 'next';
-import { Placeholder } from '../placeholder';
+import { Kitchen } from './kitchen';
 
 export const metadata: Metadata = { title: 'Cocina' };
 
 export default function Page() {
-  return (
-    <Placeholder title="Cocina" stage={3}>
-      Pedidos confirmados y en preparación en tiempo real, con tiempos estimados.
-    </Placeholder>
-  );
+  return <Kitchen />;
 }

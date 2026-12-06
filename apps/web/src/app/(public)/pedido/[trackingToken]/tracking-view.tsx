@@ -1,6 +1,14 @@
 'use client';
 
-import { type OrderStatus, type PublicOrder, canCustomerCancel } from '@gastro/shared';
+import {
+  type OrderStatus,
+  type PublicOrder,
+  RealtimeEvent,
+  canCustomerCancel,
+  isFinalStatus,
+} from '@gastro/shared';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 import { Check, CircleAlert, PackageCheck, SearchX, WifiOff } from 'lucide-react';
 import Link from 'next/link';
 import { toast } from 'sonner';
@@ -10,7 +18,8 @@ import { HoldButton } from '@/components/ui/hold-button';
 import { Loading, errorMessage } from '@/components/ui/states';
 import { ApiRequestError } from '@/lib/api-client';
 import { formatMoney, formatTime } from '@/lib/format';
-import { useCancelTracking, useTracking } from '@/lib/orders';
+import { orderKeys, useCancelTracking, useTracking } from '@/lib/orders';
+import { usePublicRoom } from '@/lib/realtime';
 import { cn } from '@/lib/utils';
 
 const FLOW: OrderStatus[] = ['PENDING', 'CONFIRMED', 'PREPARING', 'READY', 'DELIVERED'];
@@ -33,6 +42,17 @@ function steps(order: PublicOrder) {
 export function TrackingView({ token }: { token: string }) {
   const { data: order, error, isPending, isError } = useTracking(token);
   const cancel = useCancelTracking(token);
+  const qc = useQueryClient();
+  const refresh = () => void qc.invalidateQueries({ queryKey: orderKeys.tracking(token) });
+  // En vivo hasta que el pedido termina: cada cambio de estado vuelve a pedir el detalle.
+  const live = order ? !isFinalStatus(order.status) : true;
+  const realtime = usePublicRoom(
+    live ? { room: 'order', trackingToken: token } : null,
+    { [RealtimeEvent.ORDER_STATUS_CHANGED]: refresh },
+    refresh,
+  );
+  const offline = isError || (live && realtime.offlineSince !== null);
+  const now = useMinuteClock();
 
   if (isPending) return <Loading />;
   if (!order) {
@@ -78,13 +98,13 @@ export function TrackingView({ token }: { token: string }) {
           <StatusBadge status={order.status} />
           {!cancelled && order.status !== 'DELIVERED' && (
             <p className="mt-2 text-xs text-ok" aria-live="polite">
-              {isError ? '' : 'En vivo'}
+              {offline ? '' : realtime.connected ? 'En vivo' : ''}
             </p>
           )}
         </div>
       </header>
 
-      {isError && (
+      {offline && (
         <p
           role="status"
           className="mt-4 flex items-center gap-2 rounded-md bg-sunk px-3 py-2 text-sm text-mute"
@@ -107,16 +127,18 @@ export function TrackingView({ token }: { token: string }) {
       )}
 
       {order.status === 'READY' && (
-        <section
-          role="status"
-          className="mt-5 flex items-center gap-3 rounded-xl bg-ok/12 p-4 text-ok"
-        >
-          <PackageCheck className="size-6 shrink-0" aria-hidden />
-          <b>
-            {order.table
-              ? '¡Tu pedido está listo! Ya te lo llevan.'
-              : '¡Tu pedido está listo! Pasá a retirarlo.'}
-          </b>
+        <section role="status" className="mt-5 flex gap-3 rounded-xl bg-ok/12 p-4 text-ok">
+          <PackageCheck className="size-7 shrink-0" aria-hidden />
+          <div>
+            <b className="block text-lg">
+              {order.table ? '¡Tu pedido está listo!' : '¡Tu pedido está listo para retirar!'}
+            </b>
+            <span className="text-sm">
+              {order.table
+                ? 'Ya te lo llevan a la mesa.'
+                : 'Acercate al mostrador y mostrá el número y el código.'}
+            </span>
+          </div>
         </section>
       )}
 
@@ -162,7 +184,10 @@ export function TrackingView({ token }: { token: string }) {
                     {active && <span className="sr-only"> (estado actual)</span>}
                   </span>
                   {step.at && done ? (
-                    <span className="text-[13px] text-mute">{formatTime(step.at)}</span>
+                    <span className="text-[13px] text-mute">
+                      {formatTime(step.at)}
+                      {active && step.status === 'PREPARING' && remaining(order, now)}
+                    </span>
                   ) : (
                     order.status === 'PENDING' &&
                     i === 1 && (
@@ -231,4 +256,23 @@ export function TrackingView({ token }: { token: string }) {
       )}
     </main>
   );
+}
+
+/** ", faltan ~12 min" mientras se prepara, según el producto más lento. */
+function remaining(order: PublicOrder, now: number): string {
+  if (!order.preparingAt || order.estimatedMinutes <= 0) return '';
+  const left = Math.ceil(
+    order.estimatedMinutes - (now - new Date(order.preparingAt).getTime()) / 60_000,
+  );
+  return left > 0 ? `, faltan ~${left} min` : ', ya casi';
+}
+
+/** Re-render cada 30 s para el tiempo restante. */
+function useMinuteClock(): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, []);
+  return now;
 }

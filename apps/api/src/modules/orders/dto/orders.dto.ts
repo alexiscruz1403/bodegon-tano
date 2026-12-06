@@ -1,8 +1,10 @@
 import {
   cancelOrderSchema,
+  kitchenStatusSchema,
   orderItemsUpdateSchema,
   orderListQuerySchema,
   orderStatusChangeSchema,
+  pickupInputSchema,
   publicOrderInputSchema,
   staffOrderInputSchema,
 } from '@gastro/shared';
@@ -14,3 +16,5 @@ export class OrderItemsDto extends createZodDto(orderItemsUpdateSchema) {}
 export class OrderStatusDto extends createZodDto(orderStatusChangeSchema) {}
 export class CancelOrderDto extends createZodDto(cancelOrderSchema) {}
 export class OrderListQueryDto extends createZodDto(orderListQuerySchema) {}
+export class PickupDto extends createZodDto(pickupInputSchema) {}
+export class KitchenStatusDto extends createZodDto(kitchenStatusSchema) {}

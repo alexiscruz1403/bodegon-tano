@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
+import { EventEmitterModule } from '@nestjs/event-emitter';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
 import { ZodValidationPipe } from 'nestjs-zod';
@@ -13,8 +14,10 @@ import { AuthModule } from './modules/auth/auth.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
 import { FloorModule } from './modules/floor/floor.module';
 import { HealthModule } from './modules/health/health.module';
+import { KitchenModule } from './modules/kitchen/kitchen.module';
 import { MenuModule } from './modules/menu/menu.module';
 import { OrdersModule } from './modules/orders/orders.module';
+import { RealtimeModule } from './modules/realtime/realtime.module';
 import { RestaurantModule } from './modules/restaurant/restaurant.module';
 import { UploadsModule } from './modules/uploads/uploads.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -45,6 +48,7 @@ const isTest = process.env.NODE_ENV === 'test';
       errorMessage: 'Demasiados intentos. Probá de nuevo en 1 minuto.',
       skipIf: () => isTest,
     }),
+    EventEmitterModule.forRoot(),
     PrismaModule,
     HealthModule,
     AuthModule,
@@ -54,6 +58,8 @@ const isTest = process.env.NODE_ENV === 'test';
     UploadsModule,
     FloorModule,
     OrdersModule,
+    KitchenModule,
+    RealtimeModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: ZodValidationPipe },

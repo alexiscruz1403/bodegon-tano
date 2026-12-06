@@ -80,3 +80,9 @@ export function formatAgo(iso: string, now = Date.now()): string {
   if (min < 60) return `hace ${min} min`;
   return `hace ${Math.floor(min / 60)} h`;
 }
+
+/** Reloj de cocina: 75 -> "1:15", 3725 -> "62:05". */
+export function formatClock(totalSeconds: number): string {
+  const s = Math.max(0, Math.floor(totalSeconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}

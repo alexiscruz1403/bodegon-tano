@@ -11,6 +11,11 @@ export function setAccessToken(token: string | null): void {
   accessToken = token;
 }
 
+/** Para el handshake del socket, que no pasa por `api()`. */
+export function getAccessToken(): string | null {
+  return accessToken;
+}
+
 export class ApiRequestError extends Error {
   constructor(
     readonly status: number,

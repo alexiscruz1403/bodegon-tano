@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { type Env } from './config/env';
+import { RealtimeAdapter } from './modules/realtime/realtime.adapter';
 
 export const API_PREFIX = 'api/v1';
 
@@ -14,12 +15,11 @@ export function setupApp(app: INestApplication): void {
   app.getHttpAdapter().getInstance().set('trust proxy', 1);
   app.use(helmet());
   app.use(cookieParser());
-  app.enableCors({
-    origin: config
-      .get('CORS_ORIGIN', { infer: true })
-      .split(',')
-      .map((o) => o.trim()),
-    credentials: true,
-  });
+  const origins = config
+    .get('CORS_ORIGIN', { infer: true })
+    .split(',')
+    .map((o) => o.trim());
+  app.enableCors({ origin: origins, credentials: true });
+  app.useWebSocketAdapter(new RealtimeAdapter(app, origins));
   app.enableShutdownHooks();
 }

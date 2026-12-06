@@ -2,12 +2,15 @@
 
 import {
   type CreatedPublicOrder,
+  type KitchenOrder,
   type OrderDetail,
   type OrderItemInput,
   type OrderListQuery,
   type OrderStatus,
   type OrderSummary,
   type Paginated,
+  type PickupBoardScreen,
+  type PickupInput,
   type PublicMenu,
   type PublicOrder,
   type PublicOrderInput,
@@ -15,19 +18,29 @@ import {
 } from '@gastro/shared';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api-client';
+import { type ChannelKind, useRealtimeStatus } from './realtime';
 
 /**
- * Pedidos. Hasta que llegue el tiempo real (etapa 3), las vistas operativas se refrescan solas
- * cada pocos segundos.
+ * Pedidos. Las vistas operativas se actualizan por socket (ver `useStaffRealtime`); si el socket
+ * se cae, vuelven a refrescarse solas cada pocos segundos hasta que reconecta.
  */
 export const OPS_REFRESH_MS = 10_000;
 export const TRACKING_REFRESH_MS = 5_000;
+
+/** Intervalo de respaldo: solo mientras no hay socket. */
+function useFallbackInterval(kind: ChannelKind, ms: number, live = true): number | false {
+  const { connected } = useRealtimeStatus(kind);
+  return live && !connected ? ms : false;
+}
 
 export const orderKeys = {
   all: ['orders'] as const,
   list: (branchId: string, query: OrderListQuery) => ['orders', 'list', branchId, query] as const,
   detail: (id: string) => ['orders', 'detail', id] as const,
+  kitchen: (branchId: string) => ['orders', 'kitchen', branchId] as const,
   tracking: (token: string) => ['tracking', token] as const,
+  pickupBoard: (restaurant: string, branch: string) =>
+    ['pickup-board', restaurant, branch] as const,
   staffMenu: (branchId: string) => ['staff-menu', branchId] as const,
 };
 
@@ -45,22 +58,78 @@ export function useBranchOrders(
   query: OrderListQuery,
   { live = false }: { live?: boolean } = {},
 ) {
+  const refetchInterval = useFallbackInterval('staff', OPS_REFRESH_MS, live);
   return useQuery({
     queryKey: orderKeys.list(branchId ?? '-', query),
     queryFn: () => api<Paginated<OrderSummary>>(`/branches/${branchId}/orders${toSearch(query)}`),
     enabled: Boolean(branchId),
     placeholderData: keepPreviousData,
-    refetchInterval: live ? OPS_REFRESH_MS : false,
+    refetchInterval,
   });
 }
 
 export function useOrder(id: string | null | undefined, { live = false } = {}) {
+  const refetchInterval = useFallbackInterval('staff', OPS_REFRESH_MS, live);
   return useQuery({
     queryKey: orderKeys.detail(id ?? '-'),
     queryFn: () => api<OrderDetail>(`/orders/${id}`),
     enabled: Boolean(id),
-    refetchInterval: live ? OPS_REFRESH_MS : false,
+    refetchInterval,
   });
+}
+
+// ── Cocina ───────────────────────────────────────────────────────────────
+
+export function useKitchenOrders(branchId: string | undefined) {
+  const refetchInterval = useFallbackInterval('staff', OPS_REFRESH_MS);
+  return useQuery({
+    queryKey: orderKeys.kitchen(branchId ?? '-'),
+    queryFn: () => api<KitchenOrder[]>(`/branches/${branchId}/kitchen/orders`),
+    enabled: Boolean(branchId),
+    refetchInterval,
+    // El reloj de cada ticket se calcula desde la hora en que llegó la respuesta.
+    staleTime: 0,
+  });
+}
+
+export function useKitchenStatus(branchId: string | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, status }: { id: string; status: 'PREPARING' | 'READY' }) =>
+      api<OrderDetail>(`/kitchen/orders/${id}/status`, { method: 'PATCH', body: { status } }),
+    onSuccess: (order) => {
+      qc.setQueryData(orderKeys.detail(order.id), order);
+      // Respuesta optimista local: el ticket cambia o se va sin esperar el evento del socket.
+      qc.setQueryData<KitchenOrder[]>(orderKeys.kitchen(branchId ?? '-'), (prev) =>
+        prev
+          ?.filter((o) => o.id !== order.id || order.status === 'PREPARING')
+          .map((o) =>
+            o.id === order.id ? { ...o, status: 'PREPARING', preparingAt: order.preparingAt } : o,
+          ),
+      );
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: orderKeys.all }),
+  });
+}
+
+// ── Entrega por número + código ──────────────────────────────────────────
+
+export function useFindPickup(branchId: string | undefined) {
+  return useMutation({
+    mutationFn: ({ orderNumber, pickupCode }: PickupInput) =>
+      api<OrderDetail>(
+        `/branches/${branchId}/orders/pickup?${new URLSearchParams({
+          orderNumber: String(orderNumber),
+          pickupCode,
+        }).toString()}`,
+      ),
+  });
+}
+
+export function useDeliverPickup(branchId: string | undefined) {
+  return useOrderMutation((input: PickupInput) =>
+    api<OrderDetail>(`/branches/${branchId}/orders/pickup`, { method: 'POST', body: input }),
+  );
 }
 
 /** Carta completa de la sucursal, con lo no disponible, para el mostrador y las modificaciones. */
@@ -116,12 +185,13 @@ export function usePlaceOrder() {
 }
 
 export function useTracking(token: string) {
+  const fallback = useFallbackInterval('public', TRACKING_REFRESH_MS);
   return useQuery({
     queryKey: orderKeys.tracking(token),
     queryFn: () => api<PublicOrder>(`/public/orders/${token}`, { auth: false }),
     refetchInterval: (q) => {
       const status = q.state.data?.status;
-      return status === 'DELIVERED' || status === 'CANCELLED' ? false : TRACKING_REFRESH_MS;
+      return status === 'DELIVERED' || status === 'CANCELLED' ? false : fallback;
     },
     retry: (count, error) =>
       !(error instanceof Error && 'status' in error && error.status === 404) && count < 2,
@@ -134,5 +204,19 @@ export function useCancelTracking(token: string) {
     mutationFn: () =>
       api<PublicOrder>(`/public/orders/${token}/cancel`, { method: 'POST', auth: false }),
     onSuccess: (order) => qc.setQueryData(orderKeys.tracking(token), order),
+  });
+}
+
+/** Pantalla de retiro (TV). Arranca con lo que trajo el servidor y se actualiza por socket. */
+export function usePickupBoard(restaurant: string, branch: string, initial: PickupBoardScreen) {
+  const refetchInterval = useFallbackInterval('public', OPS_REFRESH_MS);
+  return useQuery({
+    queryKey: orderKeys.pickupBoard(restaurant, branch),
+    queryFn: () =>
+      api<PickupBoardScreen>(`/public/restaurants/${restaurant}/branches/${branch}/pickup-board`, {
+        auth: false,
+      }),
+    initialData: initial,
+    refetchInterval,
   });
 }

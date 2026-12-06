@@ -2,7 +2,7 @@ import path from 'node:path';
 import type { NextConfig } from 'next';
 
 /**
- * En producción Caddy envía /api/* a NestJS. En desarrollo Next reenvía /api/* a la API local
+ * En producción Caddy envía /api/* y /socket.io a NestJS. En desarrollo Next los reenvía a la API local
  * para que front y API compartan origen (y la cookie de refresh funcione igual que en prod).
  */
 const apiProxyTarget = process.env.API_PROXY_TARGET ?? 'http://localhost:4000';
@@ -20,7 +20,11 @@ const nextConfig: NextConfig = {
     remotePatterns: assetsUrl ? [new URL(`${assetsUrl.replace(/\/+$/, '')}/**`)] : [],
   },
   async rewrites() {
-    return [{ source: '/api/:path*', destination: `${apiProxyTarget}/api/:path*` }];
+    return [
+      { source: '/api/:path*', destination: `${apiProxyTarget}/api/:path*` },
+      // Socket.IO (polling y el upgrade a WebSocket) sin barra final: ver RealtimeAdapter.
+      { source: '/socket.io', destination: `${apiProxyTarget}/socket.io` },
+    ];
   },
 };
 

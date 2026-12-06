@@ -121,7 +121,9 @@ export default function ProductsPage() {
         <Button asChild className="ml-auto">
           <Link href="/admin/carta/productos/nuevo" aria-label="Nuevo producto">
             <Plus aria-hidden />
-            Nuevo<span className="hidden sm:inline"> producto</span>
+            <span>
+              Nuevo<span className="hidden sm:inline"> producto</span>
+            </span>
           </Link>
         </Button>
       </div>

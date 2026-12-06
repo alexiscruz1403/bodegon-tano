@@ -142,6 +142,30 @@ export const orderListQuerySchema = z.object({
 export type OrderListQuery = z.input<typeof orderListQuerySchema>;
 export type OrderListQueryParsed = z.output<typeof orderListQuerySchema>;
 
+/** Atajo de cocina: solo empezar o terminar (SPEC §9.8). */
+export const kitchenStatusSchema = z.object({
+  status: z.enum([OrderStatus.PREPARING, OrderStatus.READY]),
+});
+export type KitchenStatusInput = z.infer<typeof kitchenStatusSchema>;
+
+const PICKUP_CODE_RE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$/;
+
+/** Entrega en mostrador: el cliente dicta número y código (RF-TRK-03). */
+export const pickupInputSchema = z.object({
+  orderNumber: z.coerce
+    .number({ error: 'Escribí el número del pedido.' })
+    .int('Escribí el número del pedido.')
+    .min(1, 'Escribí el número del pedido.')
+    .max(100_000, 'Escribí el número del pedido.'),
+  pickupCode: z
+    .string()
+    .trim()
+    .transform((v) => v.toUpperCase())
+    .pipe(z.string().regex(PICKUP_CODE_RE, 'El código tiene 4 letras o números.')),
+});
+export type PickupInput = z.input<typeof pickupInputSchema>;
+export type PickupInputParsed = z.output<typeof pickupInputSchema>;
+
 // ── Respuestas ───────────────────────────────────────────────────────────
 
 export interface OrderItemModifierView {
@@ -226,6 +250,35 @@ export interface PublicOrder extends OrderTimestamps {
   items: Omit<OrderItemView, 'id' | 'productId' | 'variantId' | 'status'>[];
   restaurant: { name: string; slug: string };
   branch: { name: string; slug: string };
+}
+
+/** Tarjeta de la pantalla de cocina (RF-KIT-01..05). */
+export interface KitchenOrder {
+  id: string;
+  orderNumber: number;
+  type: OrderType;
+  source: OrderSource;
+  status: typeof OrderStatus.CONFIRMED | typeof OrderStatus.PREPARING;
+  table: { label: string } | null;
+  customerName: string | null;
+  waiter: { fullName: string } | null;
+  notes: string | null;
+  confirmedAt: string;
+  preparingAt: string | null;
+  /** Segundos desde la confirmación, calculados en el servidor al responder. */
+  elapsedSeconds: number;
+  /** Máximo `prepTimeMinutes` de los productos del pedido. */
+  estimatedMinutes: number;
+  /** Se modificaron los ítems después de confirmarlo y la cocina todavía no empezó. */
+  modified: boolean;
+  items: {
+    id: string;
+    productName: string;
+    variantName: string | null;
+    quantity: number;
+    notes: string | null;
+    modifiers: string[];
+  }[];
 }
 
 export interface CreatedPublicOrder {
@@ -314,3 +367,11 @@ export const ACTIVE_ORDER_STATUSES: readonly OrderStatus[] = [
   'PREPARING',
   'READY',
 ];
+
+/** Tiempo estimado del pedido = el producto más lento (SPEC §6.1). */
+export function estimatedPrepMinutes(prepTimes: readonly number[]): number {
+  return Math.max(0, ...prepTimes);
+}
+
+/** Estados que se ven en la pantalla de retiro como "en preparación". */
+export const PICKUP_PREPARING_STATUSES: readonly OrderStatus[] = ['CONFIRMED', 'PREPARING'];

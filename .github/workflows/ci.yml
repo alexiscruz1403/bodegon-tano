@@ -13,7 +13,7 @@ jobs:
   ci:
     name: Lint, typecheck, tests y build
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:17.6
@@ -29,6 +29,7 @@ jobs:
       DATABASE_URL: postgresql://gastronomico:gastronomico@localhost:5432/gastronomico_test
       DATABASE_URL_TEST: postgresql://gastronomico:gastronomico@localhost:5432/gastronomico_test
       JWT_ACCESS_SECRET: ci-secret-solo-para-tests-con-32-caracteres-o-mas
+      SEED_DEMO_PASSWORD: demo-almacen-2026
       TURBO_TELEMETRY_DISABLED: '1'
     steps:
       - uses: actions/checkout@v4
@@ -47,7 +48,18 @@ jobs:
       - run: pnpm test:e2e
         env:
           NODE_ENV: test
+      # La web se compila apuntando a la API de los e2e de Playwright (los rewrites se fijan al compilar).
       - run: pnpm build
+        env:
+          API_PROXY_TARGET: http://localhost:4100
+      - run: pnpm --filter @gastro/web exec playwright install --with-deps chromium
+      - run: pnpm test:e2e:web
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: apps/web/test-results/
+          retention-days: 7
 
   deploy:
     name: Deploy a la VPS

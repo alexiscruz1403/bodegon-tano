@@ -25,6 +25,31 @@
   --bad: light-dark(#ce2c31, #ff6369);
   --shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 12px rgba(0, 0, 0, 0.05);
   --shadow-lg: 0 0 0 1px var(--line), 0 8px 24px rgba(0, 0, 0, 0.1), 0 24px 60px rgba(0, 0, 0, 0.1);
+
+  /* Cocina y TV: siempre oscuras, letra grande y alto contraste (RNF-09). */
+  --k-bg: #0f0f0f;
+  --k-head: #161616;
+  --k-card: #1b1b1b;
+  --k-raise: #222222;
+  --k-sel: #333333;
+  --k-btn: #2b2b2b;
+  --k-ink: #f2f2f0;
+  --k-mute: #a1a09a;
+  --k-faint: #77766f;
+  --k-line: rgba(255, 255, 255, 0.08);
+  --k-go: #f2f2f0;
+  --k-on-go: #111111;
+  --k-ok: #3dd68c;
+  --k-on-ok: #0b0b0b;
+  --k-late: #ff6a45;
+  --k-late-bg: #3b1a12;
+  --k-mod: #70b8ff;
+  --k-mod-bg: #12263b;
+  --k-new: #ffb224;
+  --k-new-bg: #3a2a0c;
+  --tv-bg: #0b0b0b;
+  --tv-dim: #6f6f6a;
+  --tv-chip: #1d1d1d;
 }
 :root[data-theme='light'] {
   color-scheme: light;
@@ -51,6 +76,31 @@
   --color-warn: var(--warn);
   --color-info: var(--info);
   --color-bad: var(--bad);
+
+  /* Cocina y TV */
+  --color-k-bg: var(--k-bg);
+  --color-k-head: var(--k-head);
+  --color-k-card: var(--k-card);
+  --color-k-raise: var(--k-raise);
+  --color-k-sel: var(--k-sel);
+  --color-k-btn: var(--k-btn);
+  --color-k-ink: var(--k-ink);
+  --color-k-mute: var(--k-mute);
+  --color-k-faint: var(--k-faint);
+  --color-k-line: var(--k-line);
+  --color-k-go: var(--k-go);
+  --color-k-on-go: var(--k-on-go);
+  --color-k-ok: var(--k-ok);
+  --color-k-on-ok: var(--k-on-ok);
+  --color-k-late: var(--k-late);
+  --color-k-late-bg: var(--k-late-bg);
+  --color-k-mod: var(--k-mod);
+  --color-k-mod-bg: var(--k-mod-bg);
+  --color-k-new: var(--k-new);
+  --color-k-new-bg: var(--k-new-bg);
+  --color-tv-bg: var(--tv-bg);
+  --color-tv-dim: var(--tv-dim);
+  --color-tv-chip: var(--tv-chip);
 
   /* Alias con los nombres de shadcn/ui, para que sus componentes hereden Mise */
   --color-background: var(--bg);
@@ -150,6 +200,33 @@
 @keyframes drawer-right {
   from {
     transform: translateX(-100%);
+  }
+}
+/* Cocina: en la pantalla nada se mueve salvo la llegada de un ticket. */
+.kds-ticket {
+  transition:
+    transform 300ms var(--ease-out),
+    opacity 300ms var(--ease-out),
+    box-shadow 250ms ease;
+}
+@starting-style {
+  .kds-ticket {
+    transform: translateY(8px) scale(0.98);
+    opacity: 0;
+  }
+}
+/* Pantalla de retiro: los números entran desde abajo; el recién listo se calma a los 8 s. */
+.tv-num {
+  transition:
+    transform 400ms var(--ease-out),
+    opacity 400ms var(--ease-out),
+    color 600ms ease,
+    background-color 600ms ease;
+}
+@starting-style {
+  .tv-num {
+    opacity: 0;
+    transform: translateY(12px);
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -6,6 +6,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
   businessDate,
   type CreatedPublicOrder,
@@ -14,10 +15,12 @@ import {
   canCustomerCancel,
   canEditOrderItems,
   canTransition,
+  estimatedPrepMinutes,
   fromCents,
   generatePickupCode,
   ORDER_STATUS_LABEL,
   type OrderDetail,
+  type OrderEvent,
   type OrderItemInputParsed,
   type OrderListQueryParsed,
   OrderSource,
@@ -25,8 +28,10 @@ import {
   type OrderSummary,
   OrderType,
   type Paginated,
+  type PickupInputParsed,
   type PublicOrder,
   type PublicOrderInputParsed,
+  RealtimeEvent,
   Role,
   type StaffOrderInputParsed,
   statusTimestampField,
@@ -36,6 +41,7 @@ import { type RequestUser } from '../../common/decorators/current-user.decorator
 import { money } from '../../common/money';
 import { type Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { ORDER_DOMAIN_EVENT, type OrderDomainEvent } from './order-events';
 import { type CatalogProduct, type PricedLine, priceOrderItems } from './order-pricing';
 
 type Tx = Prisma.TransactionClient;
@@ -43,6 +49,14 @@ type Tx = Prisma.TransactionClient;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ORDER_NOT_FOUND = 'No encontramos este pedido.';
 const STALE_ORDER = 'El pedido cambió mientras tanto. Actualizá y probá de nuevo.';
+
+/** Lo mínimo para avisar un cambio por socket. */
+interface OrderRef {
+  id: string;
+  branchId: string;
+  orderNumber: number;
+  trackingToken: string;
+}
 
 const summaryInclude = {
   table: { select: { id: true, label: true } },
@@ -94,6 +108,7 @@ export class OrdersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly branchAccess: BranchAccessService,
+    private readonly events: EventEmitter2,
   ) {}
 
   // ── Alta ──────────────────────────────────────────────────────────────
@@ -135,6 +150,7 @@ export class OrdersService {
       createdById: null,
       waiterId: null,
     });
+    this.publish(RealtimeEvent.ORDER_CREATED, order, null, order.status);
     return {
       orderNumber: order.orderNumber,
       pickupCode: order.pickupCode,
@@ -178,6 +194,7 @@ export class OrdersService {
       createdById: user.sub,
       waiterId: user.role === Role.WAITER ? user.sub : null,
     });
+    this.publish(RealtimeEvent.ORDER_CREATED, order, null, order.status);
     return this.detail(user, order.id);
   }
 
@@ -219,6 +236,7 @@ export class OrdersService {
         },
         select: {
           id: true,
+          branchId: true,
           orderNumber: true,
           pickupCode: true,
           trackingToken: true,
@@ -386,6 +404,7 @@ export class OrdersService {
     await this.prisma.$transaction((tx) =>
       this.transition(tx, order.id, order.status, to, { changedById: user.sub, note }),
     );
+    this.publish(RealtimeEvent.ORDER_STATUS_CHANGED, order, order.status, to);
     return this.detail(user, id);
   }
 
@@ -406,6 +425,7 @@ export class OrdersService {
         data: { cancelReason: reason },
       }),
     );
+    this.publish(RealtimeEvent.ORDER_CANCELLED, order, order.status, OrderStatus.CANCELLED);
     return this.detail(user, id);
   }
 
@@ -435,13 +455,14 @@ export class OrdersService {
       await tx.orderItem.deleteMany({ where: { orderId: id } });
       await this.createItems(tx, id, priced.lines);
     });
+    this.publish(RealtimeEvent.ORDER_UPDATED, order, order.status, order.status);
     return this.detail(user, id);
   }
 
   private async findForUpdate(user: RequestUser, id: string) {
     const order = await this.prisma.order.findFirst({
       where: { id, branch: { restaurantId: user.restaurantId } },
-      select: { id: true, status: true, branchId: true },
+      select: { id: true, status: true, branchId: true, orderNumber: true, trackingToken: true },
     });
     if (!order) throw new NotFoundException(ORDER_NOT_FOUND);
     await this.branchAccess.assert(user, order.branchId);
@@ -480,6 +501,103 @@ export class OrdersService {
     });
   }
 
+  // ── Entrega por número + código (RF-TRK-03) ───────────────────────────
+
+  /** Busca el pedido de hoy en la sucursal para mostrarlo antes de entregar. */
+  async findPickup(
+    user: RequestUser,
+    branchId: string,
+    input: PickupInputParsed,
+  ): Promise<OrderDetail> {
+    const order = await this.findTodayByNumber(user, branchId, input);
+    return this.detail(user, order.id);
+  }
+
+  async deliverPickup(
+    user: RequestUser,
+    branchId: string,
+    input: PickupInputParsed,
+  ): Promise<OrderDetail> {
+    const order = await this.findTodayByNumber(user, branchId, input);
+    if (order.status !== OrderStatus.READY) {
+      throw new ConflictException(
+        order.status === OrderStatus.DELIVERED
+          ? `El pedido #${order.orderNumber} ya se entregó.`
+          : `El pedido #${order.orderNumber} está "${ORDER_STATUS_LABEL[order.status]}": todavía no se puede entregar.`,
+      );
+    }
+    if (!canChangeStatus(user.role, order.status, OrderStatus.DELIVERED)) {
+      throw new ForbiddenException('Tu rol no puede entregar pedidos.');
+    }
+    await this.prisma.$transaction((tx) =>
+      this.transition(tx, order.id, order.status, OrderStatus.DELIVERED, {
+        changedById: user.sub,
+        note: 'Entregado por número y código.',
+      }),
+    );
+    this.publish(RealtimeEvent.ORDER_STATUS_CHANGED, order, order.status, OrderStatus.DELIVERED);
+    return this.detail(user, order.id);
+  }
+
+  private async findTodayByNumber(user: RequestUser, branchId: string, input: PickupInputParsed) {
+    await this.branchAccess.assert(user, branchId);
+    const restaurant = await this.prisma.restaurant.findUniqueOrThrow({
+      where: { id: user.restaurantId },
+      select: { timezone: true },
+    });
+    const today = businessDate(new Date(), restaurant.timezone);
+    const order = await this.prisma.order.findUnique({
+      where: {
+        branchId_businessDate_orderNumber: {
+          branchId,
+          businessDate: new Date(`${today}T00:00:00Z`),
+          orderNumber: input.orderNumber,
+        },
+      },
+      select: {
+        id: true,
+        status: true,
+        branchId: true,
+        orderNumber: true,
+        trackingToken: true,
+        pickupCode: true,
+      },
+    });
+    if (!order) {
+      throw new NotFoundException(
+        `No hay un pedido #${input.orderNumber} de hoy en esta sucursal.`,
+      );
+    }
+    if (order.pickupCode !== input.pickupCode) {
+      throw new NotFoundException(
+        `El código no coincide con el pedido #${input.orderNumber} de hoy. Revisalo con el cliente.`,
+      );
+    }
+    return order;
+  }
+
+  // ── Eventos ───────────────────────────────────────────────────────────
+
+  /** Avisa el cambio ya confirmado en la base; RealtimeService lo reenvía por socket. */
+  private publish(
+    event: OrderEvent,
+    order: OrderRef,
+    from: OrderStatus | null,
+    to: OrderStatus,
+  ): void {
+    const payload: OrderDomainEvent = {
+      event,
+      orderId: order.id,
+      branchId: order.branchId,
+      orderNumber: order.orderNumber,
+      trackingToken: order.trackingToken,
+      from,
+      to,
+      at: new Date().toISOString(),
+    };
+    this.events.emit(ORDER_DOMAIN_EVENT, payload);
+  }
+
   // ── Seguimiento público ───────────────────────────────────────────────
 
   async publicOrder(trackingToken: string): Promise<PublicOrder> {
@@ -502,6 +620,7 @@ export class OrdersService {
         data: { cancelReason: reason },
       }),
     );
+    this.publish(RealtimeEvent.ORDER_CANCELLED, order, order.status, OrderStatus.CANCELLED);
     return this.publicOrder(trackingToken);
   }
 
@@ -620,7 +739,7 @@ function toPublic(o: PublicRow): PublicOrder {
     notes: o.notes,
     total: money(o.total),
     cancelReason: o.cancelReason,
-    estimatedMinutes: Math.max(0, ...o.items.map((i) => i.product.prepTimeMinutes)),
+    estimatedMinutes: estimatedPrepMinutes(o.items.map((i) => i.product.prepTimeMinutes)),
     items: o.items.map(toItemView),
     restaurant: o.branch.restaurant,
     branch: { name: o.branch.name, slug: o.branch.slug },

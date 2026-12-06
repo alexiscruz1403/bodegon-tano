@@ -6,18 +6,20 @@ import {
   type OrderStatus,
   type OrderSummary,
 } from '@gastro/shared';
-import { Plus, Receipt } from 'lucide-react';
+import { Plus, QrCode, Receipt } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { OrderPanel, orderWho } from '@/components/orders/order-panel';
+import { PickupDialog } from '@/components/orders/pickup-dialog';
 import { StatusBadge } from '@/components/orders/status-badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, SheetContent } from '@/components/ui/dialog';
 import { EmptyState, ErrorBanner, Loading } from '@/components/ui/states';
 import { formatAgo, formatMoney } from '@/lib/format';
-import { OPS_REFRESH_MS, useBranchOrders, useOrder } from '@/lib/orders';
+import { useBranchOrders, useOrder } from '@/lib/orders';
+import { useRealtimeStatus } from '@/lib/realtime';
 import { useSession } from '@/lib/session';
 import { useMediaQuery } from '@/lib/use-media-query';
 import { cn } from '@/lib/utils';
@@ -40,6 +42,8 @@ export function Cashier() {
   const selectedId = params.get('pedido');
   const [filter, setFilter] = useState(FILTERS[0]!.id);
   const [, tick] = useState(0);
+  const [pickupOpen, setPickupOpen] = useState(false);
+  const realtime = useRealtimeStatus('staff');
 
   const list = useBranchOrders(branch?.id, ACTIVE_QUERY, { live: true });
   const orders = useMemo(() => list.data?.data ?? [], [list.data]);
@@ -53,7 +57,7 @@ export function Cashier() {
   const select = (id: string | null) =>
     router.replace(id ? `/caja?pedido=${id}` : '/caja', { scroll: false });
 
-  // Aviso de pedidos nuevos (hasta la etapa 3 llegan por el refresco periódico).
+  // Aviso de pedidos nuevos: llegan por socket (o por el refresco si el socket está caído).
   const known = useRef<Set<string> | null>(null);
   useEffect(() => {
     if (!list.data) return;
@@ -100,13 +104,42 @@ export function Cashier() {
     <section>
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <h1 className="text-3xl tracking-tight">Caja</h1>
-        <span className="text-[12.5px] font-medium text-mute">
-          Se actualiza cada {OPS_REFRESH_MS / 1000} s
+        <span
+          className={cn(
+            'flex items-center gap-1.5 text-[12.5px] font-medium',
+            realtime.connected ? 'text-ok' : 'text-mute',
+          )}
+        >
+          <span
+            aria-hidden
+            className={cn('size-1.5 rounded-full', realtime.connected ? 'bg-ok' : 'bg-faint')}
+          />
+          {realtime.connected ? 'En vivo' : 'Reconectando…'}
         </span>
-        <Button className="ml-auto" asChild>
+        {branch && (
+          <Dialog open={pickupOpen} onOpenChange={setPickupOpen}>
+            <Button
+              variant="secondary"
+              className="ml-auto"
+              onClick={() => setPickupOpen(true)}
+              aria-label="Entregar por código"
+            >
+              <QrCode aria-hidden />
+              <span>
+                Entregar<span className="hidden sm:inline"> por código</span>
+              </span>
+            </Button>
+            {pickupOpen && (
+              <PickupDialog branchId={branch.id} onDone={() => setPickupOpen(false)} />
+            )}
+          </Dialog>
+        )}
+        <Button className={cn(!branch && 'ml-auto')} asChild>
           <Link href="/caja/nuevo" aria-label="Nuevo pedido">
             <Plus aria-hidden />
-            Nuevo<span className="hidden sm:inline"> pedido</span>
+            <span>
+              Nuevo<span className="hidden sm:inline"> pedido</span>
+            </span>
           </Link>
         </Button>
       </div>

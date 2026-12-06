@@ -19,6 +19,7 @@ import {
   OrderItemsDto,
   OrderListQueryDto,
   OrderStatusDto,
+  PickupDto,
   StaffOrderDto,
 } from './dto/orders.dto';
 import { OrdersService } from './orders.service';
@@ -47,6 +48,28 @@ export class OrdersController {
     @Query() query: OrderListQueryDto,
   ): Promise<Paginated<OrderSummary>> {
     return this.orders.list(user, branchId, query);
+  }
+
+  /** Vista previa antes de entregar: busca el pedido de hoy por número + código. */
+  @Get('branches/:branchId/orders/pickup')
+  @Roles(Role.ADMIN, Role.WAITER, Role.CASHIER)
+  findPickup(
+    @CurrentUser() user: RequestUser,
+    @Param('branchId', ParseUUIDPipe) branchId: string,
+    @Query() query: PickupDto,
+  ): Promise<OrderDetail> {
+    return this.orders.findPickup(user, branchId, query);
+  }
+
+  @Post('branches/:branchId/orders/pickup')
+  @Roles(Role.ADMIN, Role.WAITER, Role.CASHIER)
+  @HttpCode(HttpStatus.OK)
+  deliverPickup(
+    @CurrentUser() user: RequestUser,
+    @Param('branchId', ParseUUIDPipe) branchId: string,
+    @Body() dto: PickupDto,
+  ): Promise<OrderDetail> {
+    return this.orders.deliverPickup(user, branchId, dto);
   }
 
   @Get('orders/:id')
