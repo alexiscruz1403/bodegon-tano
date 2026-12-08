@@ -132,4 +132,105 @@ describe('mesas, QR y subidas (e2e)', () => {
       .send({ key: 'boleteria/products/x.png' })
       .expect(400);
   });
+  it('salones: alta, edición, baja y vista con inactivos solo para administración', async () => {
+    const { http } = ctx;
+    const terraza = await http
+      .post(`/api/v1/branches/${s.branchId}/areas`)
+      .set(s.as.ADMIN)
+      .send({ name: 'Terraza' })
+      .expect(201);
+    expect(terraza.body).toMatchObject({ name: 'Terraza', isActive: true, tables: [] });
+    await http
+      .post(`/api/v1/branches/${s.branchId}/areas`)
+      .set(s.as.CASHIER)
+      .send({ name: 'Patio' })
+      .expect(403);
+
+    await http
+      .patch(`/api/v1/areas/${terraza.body.id}`)
+      .set(s.as.ADMIN)
+      .send({ name: 'Terraza cubierta' })
+      .expect(200);
+    await http.delete(`/api/v1/areas/${terraza.body.id}`).set(s.as.ADMIN).expect(204);
+
+    const visible = await http
+      .get(`/api/v1/branches/${s.branchId}/areas`)
+      .set(s.as.ADMIN)
+      .expect(200);
+    expect(visible.body.map((a: { id: string }) => a.id)).not.toContain(terraza.body.id);
+    const all = await http
+      .get(`/api/v1/branches/${s.branchId}/areas?includeInactive=true`)
+      .set(s.as.ADMIN)
+      .expect(200);
+    expect(all.body.find((a: { id: string }) => a.id === terraza.body.id)).toMatchObject({
+      name: 'Terraza cubierta',
+      isActive: false,
+    });
+  });
+
+  it('guarda el plano: mueve, intercambia números, agrega y quita mesas', async () => {
+    const { http, prisma } = ctx;
+    const before = await prisma.table.findMany({
+      where: { areaId: s.areaId, isActive: true },
+      orderBy: { label: 'asc' },
+    });
+    const [ten, two] = [
+      before.find((t) => t.label === '10')!,
+      before.find((t) => t.label === '2')!,
+    ];
+    const base = { shape: 'SQUARE', width: 80, height: 80, rotation: 0 };
+
+    const res = await http
+      .put(`/api/v1/areas/${s.areaId}/layout`)
+      .set(s.as.ADMIN)
+      .send({
+        tables: [
+          { ...base, id: ten.id, label: '2', capacity: 4, posX: 100, posY: 40 },
+          { ...base, id: two.id, label: '10', capacity: 2, posX: 200, posY: 40, rotation: 45 },
+          { ...base, label: '30', capacity: 6, shape: 'RECTANGLE', width: 140, posX: 0, posY: 200 },
+        ],
+      })
+      .expect(200);
+    const byLabel = Object.fromEntries(res.body.tables.map((t: { label: string }) => [t.label, t]));
+    expect(byLabel['2']).toMatchObject({ id: ten.id, posX: 100 });
+    expect(byLabel['10']).toMatchObject({ id: two.id, rotation: 45 });
+    expect(byLabel['30']).toMatchObject({ shape: 'RECTANGLE', width: 140 });
+
+    // Quitar la 30 y ocupar la 2: no se puede sacar una mesa ocupada del plano.
+    await prisma.table.update({ where: { id: ten.id }, data: { status: 'OCCUPIED' } });
+    await http
+      .put(`/api/v1/areas/${s.areaId}/layout`)
+      .set(s.as.ADMIN)
+      .send({ tables: [{ ...base, id: two.id, label: '10', capacity: 2, posX: 0, posY: 0 }] })
+      .expect(409);
+    await prisma.table.update({ where: { id: ten.id }, data: { status: 'AVAILABLE' } });
+
+    await http
+      .put(`/api/v1/areas/${s.areaId}/layout`)
+      .set(s.as.ADMIN)
+      .send({
+        tables: [
+          { ...base, id: ten.id, label: '5', capacity: 4, posX: 0, posY: 0 },
+          { ...base, id: two.id, label: '5', capacity: 2, posX: 0, posY: 0 },
+        ],
+      })
+      .expect(400);
+    await http
+      .put(`/api/v1/areas/${s.areaId}/layout`)
+      .set(s.as.WAITER)
+      .send({ tables: [] })
+      .expect(403);
+
+    const after = await http
+      .put(`/api/v1/areas/${s.areaId}/layout`)
+      .set(s.as.ADMIN)
+      .send({
+        tables: [
+          { ...base, id: ten.id, label: '2', capacity: 4, posX: 100, posY: 40 },
+          { ...base, id: two.id, label: '10', capacity: 2, posX: 200, posY: 40 },
+        ],
+      })
+      .expect(200);
+    expect(after.body.tables.map((t: { label: string }) => t.label)).toEqual(['2', '10']);
+  });
 });

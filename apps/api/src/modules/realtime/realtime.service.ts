@@ -8,6 +8,7 @@ import {
   rooms,
   type TrackingEventPayload,
 } from '@gastro/shared';
+import { FLOOR_DOMAIN_EVENT, type FloorDomainEvent } from '../floor/floor-events';
 import { ORDER_DOMAIN_EVENT, type OrderDomainEvent } from '../orders/order-events';
 import { PickupBoardService } from '../orders/pickup-board.service';
 import { RealtimeGateway } from './realtime.gateway';
@@ -18,7 +19,7 @@ const BOARD_STATUSES: readonly OrderStatus[] = [...PICKUP_PREPARING_STATUSES, Or
 const touches = (e: OrderDomainEvent, set: readonly OrderStatus[]) =>
   set.includes(e.to) || (e.from !== null && set.includes(e.from));
 
-/** Reenvía los eventos de dominio de pedidos a las rooms que corresponden (SPEC §10). */
+/** Reenvía los eventos de dominio de pedidos y del salón a las rooms que corresponden (SPEC §10). */
 @Injectable()
 export class RealtimeService {
   private readonly logger = new Logger(RealtimeService.name);
@@ -57,6 +58,12 @@ export class RealtimeService {
     } catch (err) {
       this.logger.error({ err, orderId: e.orderId }, 'No se pudo emitir el evento en tiempo real');
     }
+  }
+
+  /** Los cambios del salón solo le interesan al personal del salón y la caja. */
+  @OnEvent(FLOOR_DOMAIN_EVENT)
+  onFloorEvent(e: FloorDomainEvent): void {
+    this.gateway.server?.to(rooms.staff(e.branchId)).emit(e.event, e);
   }
 
   private hasListeners(room: string): boolean {
