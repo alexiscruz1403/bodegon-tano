@@ -19,7 +19,7 @@ import { Dialog, SheetContent } from '@/components/ui/dialog';
 import { EmptyState, ErrorBanner, Loading } from '@/components/ui/states';
 import { formatAgo, formatMoney } from '@/lib/format';
 import { useBranchOrders, useOrder } from '@/lib/orders';
-import { useRealtimeStatus } from '@/lib/realtime';
+import { LiveIndicator } from '@/components/ui/live-indicator';
 import { useSession } from '@/lib/session';
 import { useMediaQuery } from '@/lib/use-media-query';
 import { cn } from '@/lib/utils';
@@ -43,7 +43,6 @@ export function Cashier() {
   const [filter, setFilter] = useState(FILTERS[0]!.id);
   const [, tick] = useState(0);
   const [pickupOpen, setPickupOpen] = useState(false);
-  const realtime = useRealtimeStatus('staff');
 
   const list = useBranchOrders(branch?.id, ACTIVE_QUERY, { live: true });
   const orders = useMemo(() => list.data?.data ?? [], [list.data]);
@@ -104,18 +103,7 @@ export function Cashier() {
     <section>
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <h1 className="text-3xl tracking-tight">Caja</h1>
-        <span
-          className={cn(
-            'flex items-center gap-1.5 text-[12.5px] font-medium',
-            realtime.connected ? 'text-ok' : 'text-mute',
-          )}
-        >
-          <span
-            aria-hidden
-            className={cn('size-1.5 rounded-full', realtime.connected ? 'bg-ok' : 'bg-faint')}
-          />
-          {realtime.connected ? 'En vivo' : 'Reconectando…'}
-        </span>
+        <LiveIndicator />
         {branch && (
           <Dialog open={pickupOpen} onOpenChange={setPickupOpen}>
             <Button

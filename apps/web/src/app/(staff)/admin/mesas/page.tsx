@@ -1,8 +1,6 @@
-import type { Metadata } from 'next';
-import { TablesList } from './tables-list';
+import { redirect } from 'next/navigation';
 
-export const metadata: Metadata = { title: 'Mesas' };
-
+/** La lista de mesas de la etapa 1 pasó a Salones y mesas. */
 export default function Page() {
-  return <TablesList />;
+  redirect('/admin/salones');
 }

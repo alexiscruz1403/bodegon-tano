@@ -28,7 +28,7 @@ export const OPS_REFRESH_MS = 10_000;
 export const TRACKING_REFRESH_MS = 5_000;
 
 /** Intervalo de respaldo: solo mientras no hay socket. */
-function useFallbackInterval(kind: ChannelKind, ms: number, live = true): number | false {
+export function useFallbackInterval(kind: ChannelKind, ms: number, live = true): number | false {
   const { connected } = useRealtimeStatus(kind);
   return live && !connected ? ms : false;
 }
