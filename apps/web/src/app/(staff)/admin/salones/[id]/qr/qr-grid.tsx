@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { QrDialog, downloadBlob } from '@/components/floor/qr-dialog';
+import { QrPdfButton } from '@/components/floor/qr-pdf-button';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorBanner, Loading, errorMessage } from '@/components/ui/states';
 import { apiBlob } from '@/lib/api-client';
@@ -33,6 +34,9 @@ export function QrGrid({ areaId }: { areaId: string }) {
             anterior, por ejemplo si alguien se llevó la tarjeta.
           </p>
         </div>
+        {branch && area.tables.length > 0 && (
+          <QrPdfButton branchId={branch.id} areaId={area.id} filename={`qr-${area.name}.pdf`} />
+        )}
         <Button asChild variant="ghost">
           <Link href="/admin/salones">
             <ArrowLeft aria-hidden />

@@ -2,8 +2,8 @@
 
 /*
  * Mise: tokens de diseño (portados de design/mise/mise.css).
- * Neutros cálidos, un solo acento tomate. Mise sigue el modo del sistema;
- * data-theme="light" | "dark" en <html> fuerza uno (base del futuro selector de modo).
+ * Neutros cálidos, un solo acento tomate. Por defecto sigue el modo del sistema;
+ * data-theme="light" | "dark" en <html> fuerza uno (selector en lib/theme.ts).
  */
 :root {
   color-scheme: light dark;
@@ -26,7 +26,7 @@
   --shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 12px rgba(0, 0, 0, 0.05);
   --shadow-lg: 0 0 0 1px var(--line), 0 8px 24px rgba(0, 0, 0, 0.1), 0 24px 60px rgba(0, 0, 0, 0.1);
 
-  /* Cocina y TV: siempre oscuras, letra grande y alto contraste (RNF-09). */
+  /* Cocina y TV: oscuras salvo en modo claro, letra grande y alto contraste (RNF-09). */
   --k-bg: #0f0f0f;
   --k-head: #161616;
   --k-card: #1b1b1b;
@@ -51,8 +51,32 @@
   --tv-dim: #6f6f6a;
   --tv-chip: #1d1d1d;
 }
+/* Modo claro (Mise claro): todo en claro, cocina y TV incluidas, con alto contraste. */
 :root[data-theme='light'] {
   color-scheme: light;
+  --k-bg: var(--sunk);
+  --k-head: var(--panel);
+  --k-card: var(--panel);
+  --k-raise: color-mix(in srgb, var(--sunk) 80%, var(--ink) 6%);
+  --k-sel: var(--panel);
+  --k-btn: var(--sunk);
+  --k-ink: var(--ink);
+  --k-mute: var(--mute);
+  --k-faint: var(--faint);
+  --k-line: var(--line);
+  --k-go: var(--acc);
+  --k-on-go: #fff;
+  --k-ok: var(--ok);
+  --k-on-ok: #fff;
+  --k-late: var(--bad);
+  --k-late-bg: color-mix(in srgb, var(--bad) 12%, #fff);
+  --k-mod: var(--info);
+  --k-mod-bg: color-mix(in srgb, var(--info) 12%, #fff);
+  --k-new: var(--warn);
+  --k-new-bg: color-mix(in srgb, var(--warn) 14%, #fff);
+  --tv-bg: var(--panel);
+  --tv-dim: var(--faint);
+  --tv-chip: var(--sunk);
 }
 :root[data-theme='dark'] {
   color-scheme: dark;

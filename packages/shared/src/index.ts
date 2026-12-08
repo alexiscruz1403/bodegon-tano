@@ -13,3 +13,4 @@ export * from './realtime';
 export * from './schedule';
 export * from './branches';
 export * from './users';
+export * from './dashboard';

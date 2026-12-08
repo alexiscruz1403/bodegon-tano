@@ -15,6 +15,7 @@ import { validateEnv } from './config/env';
 import { AuthModule } from './modules/auth/auth.module';
 import { BranchesModule } from './modules/branches/branches.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
+import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { FloorModule } from './modules/floor/floor.module';
 import { HealthModule } from './modules/health/health.module';
 import { KitchenModule } from './modules/kitchen/kitchen.module';
@@ -66,6 +67,7 @@ const isTest = process.env.NODE_ENV === 'test';
     FloorModule,
     OrdersModule,
     KitchenModule,
+    DashboardModule,
     RealtimeModule,
   ],
   providers: [

@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
+import { QrPdfButton } from '@/components/floor/qr-pdf-button';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogFooter } from '@/components/ui/dialog';
@@ -40,6 +41,11 @@ export function AreasList() {
             Sucursal {branch.name}. Ubicá las mesas en el plano y descargá sus QR.
           </p>
         </div>
+        {areas.data.some((a) => a.isActive && a.tables.length > 0) && (
+          <QrPdfButton branchId={branch.id} filename={`qr-mesas-${branch.name}.pdf`}>
+            QR de todas las mesas
+          </QrPdfButton>
+        )}
         <Button onClick={() => setEditing({})}>
           <Plus aria-hidden />
           Nuevo salón

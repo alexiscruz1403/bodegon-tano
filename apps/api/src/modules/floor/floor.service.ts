@@ -34,6 +34,7 @@ import { type Env } from '../../config/env';
 import { type Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { FLOOR_DOMAIN_EVENT, type FloorDomainEvent } from './floor-events';
+import { compareLabels, renderQrSheet } from './qr-sheet';
 import { NOT_YOUR_TABLE, assertCanOperate, lockTable } from './table-session.tx';
 
 /** 16 caracteres base64url: imposible de adivinar y corto para el QR. */
@@ -378,10 +379,7 @@ export class FloorService {
     format: 'svg' | 'png',
   ): Promise<{ label: string; body: string | Buffer }> {
     const table = await this.findTable(user, tableId);
-    const url = new URL(
-      tableMenuPath(table.qrToken),
-      this.config.get('PUBLIC_WEB_URL', { infer: true }),
-    ).toString();
+    const url = this.tableMenuUrl(table.qrToken);
     const options = { errorCorrectionLevel: 'M' as const, margin: 2 };
     const body =
       format === 'svg'
@@ -390,7 +388,48 @@ export class FloorService {
     return { label: table.label, body };
   }
 
+  /**
+   * PDF imprimible con los QR de todas las mesas activas de la sucursal, o de un salón.
+   * La guard global ya validó la sucursal; el salón tiene que ser de esa sucursal.
+   */
+  async qrSheet(branchId: string, areaId?: string): Promise<{ filename: string; body: Buffer }> {
+    const branch = await this.prisma.branch.findUniqueOrThrow({
+      where: { id: branchId },
+      select: { slug: true, restaurant: { select: { name: true } } },
+    });
+    const areas = await this.prisma.diningArea.findMany({
+      where: { branchId, isActive: true, ...(areaId ? { id: areaId } : {}) },
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      select: {
+        name: true,
+        tables: { where: { isActive: true }, select: { label: true, qrToken: true } },
+      },
+    });
+    if (areaId && areas.length === 0) throw new NotFoundException('Salón inexistente.');
+    const tables = areas.flatMap((area) =>
+      [...area.tables]
+        .sort((a, b) => compareLabels(a.label, b.label))
+        .map((t) => ({ label: t.label, areaName: area.name, url: this.tableMenuUrl(t.qrToken) })),
+    );
+    const body = await renderQrSheet(branch.restaurant.name, tables);
+    const suffix = areaId ? `-${areas[0]!.name}` : '';
+    const filename = `qr-mesas-${branch.slug}${suffix}`
+      .normalize('NFD')
+      .replace(/\p{Diacritic}/gu, '')
+      .replace(/[^\w-]+/g, '_')
+      .toLowerCase();
+    return { filename: `${filename}.pdf`, body };
+  }
+
   // ── Auxiliares ────────────────────────────────────────────────────────
+
+  /** URL pública de la carta de una mesa (la que codifica el QR). */
+  private tableMenuUrl(qrToken: string): string {
+    return new URL(
+      tableMenuPath(qrToken),
+      this.config.get('PUBLIC_WEB_URL', { infer: true }),
+    ).toString();
+  }
 
   private async table(tableId: string): Promise<DiningTable> {
     const table = await this.prisma.table.findUniqueOrThrow({
