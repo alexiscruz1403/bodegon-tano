@@ -36,6 +36,8 @@ class AreasQueryDto extends createZodDto(
   z.object({ includeInactive: z.enum(['true', 'false']).optional() }),
 ) {}
 
+class QrSheetQueryDto extends createZodDto(z.object({ areaId: z.uuid().optional() })) {}
+
 /** Salones, plano y mesas (SPEC §9.4). */
 @ApiTags('floor')
 @ApiBearerAuth()
@@ -160,6 +162,22 @@ export class FloorController {
     @Param('tableId', ParseUUIDPipe) tableId: string,
   ): Promise<DiningTable> {
     return this.floor.regenerateQr(user, tableId);
+  }
+
+  /** PDF para imprimir con los QR de todas las mesas (o de un salón con `?areaId=`). */
+  @Get('branches/:branchId/tables/qr.pdf')
+  @Roles(Role.ADMIN)
+  async qrSheet(
+    @Param('branchId', ParseUUIDPipe) branchId: string,
+    @Query() query: QrSheetQueryDto,
+    @Res() res: Response,
+  ): Promise<void> {
+    const { filename, body } = await this.floor.qrSheet(branchId, query.areaId);
+    res
+      .type('application/pdf')
+      .setHeader('Content-Disposition', `attachment; filename="${filename}"`)
+      .setHeader('Cache-Control', 'private, no-store')
+      .send(body);
   }
 
   @Get('tables/:tableId/qr')

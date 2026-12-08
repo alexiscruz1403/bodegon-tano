@@ -10,6 +10,7 @@ import { Clock, MapPin, UtensilsCrossed, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { CartSheet, priceLines } from '@/components/cart/cart-sheet';
+import { ThemeCycleButton } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
 import { formatCents } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -77,6 +78,7 @@ export function MenuView({ menu, table }: { menu: PublicMenu; table?: CartTable 
               {menu.branch.address && `, ${menu.branch.address}`}
             </p>
           </div>
+          <ThemeCycleButton className="ml-auto -mr-2" />
         </div>
         <div className="mt-3 flex flex-wrap gap-2 text-[13px]">
           {closed ? (

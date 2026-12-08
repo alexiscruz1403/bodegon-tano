@@ -2,6 +2,7 @@ import { GeistMono } from 'geist/font/mono';
 import { GeistSans } from 'geist/font/sans';
 import type { Metadata, Viewport } from 'next';
 import { type ReactNode } from 'react';
+import { ThemeScript } from '@/components/theme-script';
 import { Providers } from './providers';
 import './globals.css';
 
@@ -19,7 +20,15 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="es-AR" className={`${GeistSans.variable} ${GeistMono.variable}`}>
+    // suppressHydrationWarning: el script de tema pone data-theme antes de hidratar.
+    <html
+      lang="es-AR"
+      className={`${GeistSans.variable} ${GeistMono.variable}`}
+      suppressHydrationWarning
+    >
+      <head>
+        <ThemeScript />
+      </head>
       <body>
         <Providers>{children}</Providers>
       </body>

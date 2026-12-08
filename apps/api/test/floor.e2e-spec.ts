@@ -1,3 +1,4 @@
+import type request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   type Seeded,
@@ -93,6 +94,41 @@ describe('mesas, QR y subidas (e2e)', () => {
     expect(regenerated.body.qrToken).not.toBe(table.qrToken);
     await http.get(`/api/v1/public/qr/${table.qrToken}`).expect(404);
     await http.get(`/api/v1/public/qr/${regenerated.body.qrToken}`).expect(200);
+  });
+
+  it('PDF con los QR de la sucursal o de un salón', async () => {
+    const { http } = ctx;
+    const binary = (res: request.Response, cb: (err: Error | null, body: Buffer) => void) => {
+      const chunks: Buffer[] = [];
+      res.on('data', (c: Buffer) => chunks.push(c));
+      res.on('end', () => cb(null, Buffer.concat(chunks)));
+    };
+
+    const all = await http
+      .get(`/api/v1/branches/${s.branchId}/tables/qr.pdf`)
+      .set(s.as.ADMIN)
+      .buffer(true)
+      .parse(binary)
+      .expect(200);
+    expect(all.headers['content-type']).toBe('application/pdf');
+    expect(all.headers['content-disposition']).toContain(
+      'attachment; filename="qr-mesas-centro.pdf"',
+    );
+    expect((all.body as Buffer).subarray(0, 5).toString()).toBe('%PDF-');
+
+    const one = await http
+      .get(`/api/v1/branches/${s.branchId}/tables/qr.pdf?areaId=${s.areaId}`)
+      .set(s.as.ADMIN)
+      .buffer(true)
+      .parse(binary)
+      .expect(200);
+    expect(one.headers['content-disposition']).toContain('qr-mesas-centro-salon.pdf');
+
+    await http
+      .get(`/api/v1/branches/${s.branchId}/tables/qr.pdf?areaId=${crypto.randomUUID()}`)
+      .set(s.as.ADMIN)
+      .expect(404);
+    await http.get(`/api/v1/branches/${s.branchId}/tables/qr.pdf`).set(s.as.WAITER).expect(403);
   });
 
   it('URL prefirmada para la imagen de un producto propio', async () => {

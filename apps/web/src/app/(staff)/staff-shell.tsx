@@ -24,6 +24,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useState } from 'react';
+import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
 import { useCurrentBranch, useSelectBranch } from '@/lib/branch';
 import { useStaffRealtime } from '@/lib/realtime';
@@ -126,6 +127,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
         })}
       </ul>
       <div className="mt-auto border-t pt-3">
+        <ThemeToggle className="mb-2" />
         <Link
           href="/cuenta"
           onClick={onNavigate}

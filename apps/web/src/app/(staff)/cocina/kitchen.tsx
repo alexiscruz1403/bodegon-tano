@@ -1,7 +1,16 @@
 'use client';
 
 import { type KitchenOrder } from '@gastro/shared';
-import { ChefHat, Loader2, ToggleRight, Volume2, VolumeX, WifiOff } from 'lucide-react';
+import {
+  ChefHat,
+  Loader2,
+  Maximize,
+  Minimize,
+  ToggleRight,
+  Volume2,
+  VolumeX,
+  WifiOff,
+} from 'lucide-react';
 import Link from 'next/link';
 import {
   type ComponentProps,
@@ -17,6 +26,7 @@ import { errorMessage } from '@/components/ui/states';
 import { useItemStatus, useKitchenOrders, useKitchenStatus } from '@/lib/orders';
 import { useRealtimeStatus } from '@/lib/realtime';
 import { useCurrentBranch } from '@/lib/branch';
+import { useFullscreen, useServiceWorker, useWakeLock } from '@/lib/kitchen-device';
 import { playChime, unlockSound } from '@/lib/sound';
 import { cn } from '@/lib/utils';
 
@@ -42,6 +52,9 @@ export function Kitchen() {
   const [filter, setFilter] = useState<Filter>('all');
   const [sound, setSound] = useSound();
   const now = useNow(1_000);
+  const fullscreen = useFullscreen();
+  useWakeLock();
+  useServiceWorker();
 
   useNewOrderChime(query.data, sound);
 
@@ -162,6 +175,16 @@ export function Kitchen() {
           )}
           Sonido
         </KitchenButton>
+        {fullscreen.supported && (
+          <KitchenButton aria-pressed={fullscreen.active} onClick={fullscreen.toggle}>
+            {fullscreen.active ? (
+              <Minimize className="size-4" aria-hidden />
+            ) : (
+              <Maximize className="size-4" aria-hidden />
+            )}
+            {fullscreen.active ? 'Salir de pantalla completa' : 'Pantalla completa'}
+          </KitchenButton>
+        )}
         <KitchenButton asLink href="/disponibilidad">
           <ToggleRight className="size-4" aria-hidden />
           Disponibilidad
