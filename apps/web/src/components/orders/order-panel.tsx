@@ -2,11 +2,13 @@
 
 import {
   ORDER_SOURCE_LABEL,
+  PAYMENT_METHOD_LABEL,
   type OrderDetail,
   type OrderStatus,
   type Role,
   canCancelOrder,
   canEditOrderItems,
+  canRegisterPayment,
   nextStatusesFor,
 } from '@gastro/shared';
 import { useState } from 'react';
@@ -18,6 +20,7 @@ import { formatAgo, formatMoney, formatTime } from '@/lib/format';
 import { useChangeStatus } from '@/lib/orders';
 import { CancelDialog } from './cancel-dialog';
 import { EditItemsSheet } from './edit-items-sheet';
+import { PaymentDialog } from './payment-dialog';
 import { StatusBadge } from './status-badge';
 
 const ACTION_LABEL: Partial<Record<OrderStatus, string>> = {
@@ -34,11 +37,12 @@ export function orderWho(o: Pick<OrderDetail, 'table' | 'customerName' | 'type'>
 
 /** Detalle de un pedido con las acciones que el rol puede hacer en su estado (DESIGN §10.3). */
 export function OrderPanel({ order, role }: { order: OrderDetail; role: Role }) {
-  const [dialog, setDialog] = useState<'cancel' | 'edit' | null>(null);
+  const [dialog, setDialog] = useState<'cancel' | 'edit' | 'pay' | null>(null);
   const change = useChangeStatus();
   const next = nextStatusesFor(role, order.status);
   const canCancel = canCancelOrder(role, order.status);
   const canEdit = canEditOrderItems(role, order.status);
+  const canPay = canRegisterPayment(role, order);
   const lockedForKitchen = !canEdit && (order.status === 'PREPARING' || order.status === 'READY');
 
   return (
@@ -99,7 +103,15 @@ export function OrderPanel({ order, role }: { order: OrderDetail; role: Role }) 
         <span>{formatMoney(order.total)}</span>
       </p>
       <p className="text-[13px] text-mute">
-        {order.paymentStatus === 'PAID' ? 'Cobrado' : 'Sin cobrar, se paga en el local'}
+        {order.paymentStatus === 'PAID'
+          ? [
+              'Cobrado',
+              order.paymentMethod && PAYMENT_METHOD_LABEL[order.paymentMethod].toLowerCase(),
+              order.paidAt && `a las ${formatTime(order.paidAt)}`,
+            ]
+              .filter(Boolean)
+              .join(', ')
+          : 'Sin cobrar, se paga en el local'}
       </p>
 
       {order.status === 'CANCELLED' && order.cancelReason && (
@@ -108,7 +120,7 @@ export function OrderPanel({ order, role }: { order: OrderDetail; role: Role }) 
         </p>
       )}
 
-      {(next.length > 0 || canCancel || canEdit) && (
+      {(next.length > 0 || canCancel || canEdit || canPay) && (
         <div className="mt-5 flex flex-wrap gap-2">
           {canCancel && (
             <Button variant="danger" onClick={() => setDialog('cancel')}>
@@ -118,6 +130,11 @@ export function OrderPanel({ order, role }: { order: OrderDetail; role: Role }) 
           {canEdit && (
             <Button variant="outline" onClick={() => setDialog('edit')}>
               Modificar ítems
+            </Button>
+          )}
+          {canPay && (
+            <Button variant="outline" onClick={() => setDialog('pay')}>
+              Registrar cobro
             </Button>
           )}
           {next.map((status) => (
@@ -151,6 +168,9 @@ export function OrderPanel({ order, role }: { order: OrderDetail; role: Role }) 
 
       <Dialog open={dialog === 'cancel'} onOpenChange={(o) => !o && setDialog(null)}>
         {dialog === 'cancel' && <CancelDialog order={order} onDone={() => setDialog(null)} />}
+      </Dialog>
+      <Dialog open={dialog === 'pay'} onOpenChange={(o) => !o && setDialog(null)}>
+        {dialog === 'pay' && <PaymentDialog order={order} onDone={() => setDialog(null)} />}
       </Dialog>
       <Dialog open={dialog === 'edit'} onOpenChange={(o) => !o && setDialog(null)}>
         {dialog === 'edit' && <EditItemsSheet order={order} onDone={() => setDialog(null)} />}

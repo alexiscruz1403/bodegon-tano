@@ -1,7 +1,7 @@
 'use client';
 
-import { type KitchenOrder } from '@gastro/shared';
-import { Loader2 } from 'lucide-react';
+import { ITEM_STATUS_LABEL, type ItemStatus, type KitchenOrder } from '@gastro/shared';
+import { Check, Loader2 } from 'lucide-react';
 import { formatClock } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -16,9 +16,17 @@ interface Props {
   shortcut: number | null;
   pending: boolean;
   onAction: () => void;
+  /** Tocar un ítem lo avanza: pendiente, preparando, listo (y vuelve a pendiente). */
+  onItem?: (itemId: string, status: ItemStatus) => void;
 }
 
-export function KitchenTicket({ order, elapsed, shortcut, pending, onAction }: Props) {
+const NEXT_ITEM_STATUS: Record<ItemStatus, ItemStatus> = {
+  PENDING: 'PREPARING',
+  PREPARING: 'READY',
+  READY: 'PENDING',
+};
+
+export function KitchenTicket({ order, elapsed, shortcut, pending, onAction, onItem }: Props) {
   const queued = order.status === 'CONFIRMED';
   const late = elapsed > order.estimatedMinutes * 60;
   const isNew = queued && elapsed < NEW_FOR_SECONDS;
@@ -55,25 +63,47 @@ export function KitchenTicket({ order, elapsed, shortcut, pending, onAction }: P
         </span>
       </div>
       <ul className="grow px-3.5">
-        {order.items.map((item) => (
-          <li
-            key={item.id}
-            className="grid grid-cols-[30px_minmax(0,1fr)] items-start gap-2 border-t border-k-line py-2 text-base font-semibold"
-          >
-            <span className="text-lg">{item.quantity}×</span>
-            <span>
-              {item.productName}
-              {(item.variantName || item.modifiers.length > 0) && (
-                <small className="block text-sm font-medium text-k-mute">
-                  {[item.variantName, ...item.modifiers].filter(Boolean).join(', ')}
-                </small>
-              )}
-              {item.notes && (
-                <i className="block text-sm font-semibold not-italic text-k-new">{item.notes}</i>
-              )}
-            </span>
-          </li>
-        ))}
+        {order.items.map((item) => {
+          const done = item.status === 'READY';
+          const started = item.status === 'PREPARING';
+          return (
+            <li key={item.id} className="border-t border-k-line">
+              <button
+                type="button"
+                disabled={!onItem}
+                onClick={() => onItem?.(item.id, NEXT_ITEM_STATUS[item.status])}
+                aria-label={`${item.quantity} ${item.productName}: ${ITEM_STATUS_LABEL[item.status]}`}
+                className="grid w-full grid-cols-[30px_minmax(0,1fr)_22px] items-start gap-2 py-2 text-left text-base font-semibold disabled:cursor-default"
+              >
+                <span className={cn('text-lg', done && 'text-k-faint')}>{item.quantity}×</span>
+                <span className={cn(done && 'text-k-faint line-through')}>
+                  {item.productName}
+                  {(item.variantName || item.modifiers.length > 0) && (
+                    <small className="block text-sm font-medium text-k-mute">
+                      {[item.variantName, ...item.modifiers].filter(Boolean).join(', ')}
+                    </small>
+                  )}
+                  {item.notes && (
+                    <i className="block text-sm font-semibold not-italic text-k-new">
+                      {item.notes}
+                    </i>
+                  )}
+                </span>
+                <span
+                  aria-hidden
+                  className={cn(
+                    'mt-0.5 grid size-[22px] place-items-center rounded-full ring-1 ring-k-line',
+                    started && 'ring-2 ring-k-go',
+                    done && 'bg-k-go text-k-on-go ring-0',
+                  )}
+                >
+                  {done && <Check className="size-3.5" strokeWidth={3} />}
+                  {started && <span className="size-2 rounded-full bg-k-go" />}
+                </span>
+              </button>
+            </li>
+          );
+        })}
         {order.notes && (
           <li className="border-t border-k-line py-2 text-sm font-semibold text-k-new">
             Nota: {order.notes}

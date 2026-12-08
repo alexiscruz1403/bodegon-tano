@@ -1,7 +1,12 @@
 'use client';
 
-import { type MenuProduct, type PublicMenu, fromPriceCents } from '@gastro/shared';
-import { MapPin, UtensilsCrossed, X } from 'lucide-react';
+import {
+  type MenuProduct,
+  type PublicMenu,
+  fromPriceCents,
+  nextOpeningLabel,
+} from '@gastro/shared';
+import { Clock, MapPin, UtensilsCrossed, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { CartSheet, priceLines } from '@/components/cart/cart-sheet';
@@ -39,9 +44,26 @@ export function MenuView({ menu, table }: { menu: PublicMenu; table?: CartTable 
   const lines = useMemo(() => priceLines(cart.lines, products), [cart.lines, products]);
   const totals = cartTotals(lines.filter((l) => l.ok));
   const currentTable = hydrated ? cart.table : (table ?? null);
+  // Fuera de horario se mira pero no se pide (RF-SCH-03); sin mesa, solo si toma pedidos para retirar.
+  const closed = !menu.branch.isOpen;
+  const noTakeaway = !currentTable && !menu.branch.acceptsTakeaway;
+  const blocked = closed || noTakeaway;
 
   return (
     <div className="mx-auto min-h-dvh max-w-[560px] bg-panel pb-28 sm:my-6 sm:min-h-0 sm:rounded-3xl sm:shadow-mise">
+      {blocked && (
+        <p
+          role="status"
+          className="flex items-center gap-2 bg-bad/10 px-[18px] py-3 text-sm font-medium text-bad sm:rounded-t-3xl"
+        >
+          <Clock className="size-4 shrink-0" aria-hidden />
+          {closed
+            ? menu.branch.nextOpening
+              ? `Cerrado ahora. Abre ${nextOpeningLabel(menu.branch.nextOpening)}.`
+              : 'Cerrado ahora. Volvé más tarde.'
+            : 'Este local no toma pedidos para retirar. Pedí desde el QR de tu mesa.'}
+        </p>
+      )}
       <header className="px-[18px] pt-5 pb-2">
         <div className="flex items-center gap-2.5">
           <span className="grid size-10 place-items-center rounded-xl bg-acc text-on-acc">
@@ -57,7 +79,13 @@ export function MenuView({ menu, table }: { menu: PublicMenu; table?: CartTable 
           </div>
         </div>
         <div className="mt-3 flex flex-wrap gap-2 text-[13px]">
-          <span className="rounded-full bg-ok/12 px-2.5 py-1 font-semibold text-ok">Abierto</span>
+          {closed ? (
+            <span className="rounded-full bg-bad/10 px-2.5 py-1 font-semibold text-bad">
+              Cerrado
+            </span>
+          ) : (
+            <span className="rounded-full bg-ok/12 px-2.5 py-1 font-semibold text-ok">Abierto</span>
+          )}
           {currentTable ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-sunk py-1 pr-1 pl-2.5 font-semibold">
               Mesa {currentTable.label}
@@ -85,7 +113,7 @@ export function MenuView({ menu, table }: { menu: PublicMenu; table?: CartTable 
           La carta todavía no tiene productos.
         </p>
       ) : (
-        <CategoryNav menu={menu} onPick={setOpen} />
+        <CategoryNav menu={menu} onPick={setOpen} disabled={blocked} />
       )}
 
       {hydrated && totals.count > 0 && (
@@ -93,6 +121,7 @@ export function MenuView({ menu, table }: { menu: PublicMenu; table?: CartTable 
           <Button
             size="lg"
             className="w-full justify-between shadow-[0_8px_24px_color-mix(in_srgb,var(--acc)_35%,transparent)]"
+            disabled={blocked}
             onClick={() => setCartOpen(true)}
           >
             <span className="flex items-center gap-2">
@@ -127,7 +156,15 @@ export function MenuView({ menu, table }: { menu: PublicMenu; table?: CartTable 
 }
 
 /** Pestañas de categorías que siguen el scroll, y la lista de platos. */
-function CategoryNav({ menu, onPick }: { menu: PublicMenu; onPick: (p: MenuProduct) => void }) {
+function CategoryNav({
+  menu,
+  onPick,
+  disabled,
+}: {
+  menu: PublicMenu;
+  onPick: (p: MenuProduct) => void;
+  disabled: boolean;
+}) {
   const [active, setActive] = useState(menu.categories[0]?.id);
   const nav = useRef<HTMLElement>(null);
   const sections = useRef(new Map<string, HTMLElement>());
@@ -241,7 +278,7 @@ function CategoryNav({ menu, onPick }: { menu: PublicMenu; onPick: (p: MenuProdu
               {c.name}
             </h2>
             {c.products.map((p) => (
-              <Dish key={p.id} product={p} onPick={() => onPick(p)} />
+              <Dish key={p.id} product={p} disabled={disabled} onPick={() => onPick(p)} />
             ))}
           </section>
         ))}
@@ -250,12 +287,20 @@ function CategoryNav({ menu, onPick }: { menu: PublicMenu; onPick: (p: MenuProdu
   );
 }
 
-function Dish({ product: p, onPick }: { product: MenuProduct; onPick: () => void }) {
+function Dish({
+  product: p,
+  disabled,
+  onPick,
+}: {
+  product: MenuProduct;
+  disabled: boolean;
+  onPick: () => void;
+}) {
   return (
     <button
       type="button"
       onClick={onPick}
-      disabled={!p.isAvailable}
+      disabled={disabled || !p.isAvailable}
       className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl px-2.5 py-3 text-left transition-[transform,background-color] duration-150 ease-out active:scale-[0.985] disabled:pointer-events-none disabled:opacity-50 [@media(hover:hover)]:hover:bg-sunk"
     >
       <span className="min-w-0">

@@ -3,6 +3,7 @@
 import { ROLE_HOME, ROLE_LABEL, activeRoute, canAccessRoute, navForRole } from '@gastro/shared';
 import {
   BookOpen,
+  Building2,
   ChefHat,
   ClipboardList,
   LayoutDashboard,
@@ -15,6 +16,7 @@ import {
   ShieldX,
   ToggleRight,
   UserRound,
+  Users,
   UtensilsCrossed,
   X,
 } from 'lucide-react';
@@ -23,6 +25,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { useCurrentBranch, useSelectBranch } from '@/lib/branch';
 import { useStaffRealtime } from '@/lib/realtime';
 import { useLogout, useSession } from '@/lib/session';
 import { cn } from '@/lib/utils';
@@ -35,6 +38,8 @@ const ICONS: Record<string, LucideIcon> = {
   '/pedidos': ClipboardList,
   '/admin/carta': BookOpen,
   '/admin/salones': LayoutGrid,
+  '/admin/sucursales': Building2,
+  '/admin/usuarios': Users,
   '/disponibilidad': ToggleRight,
 };
 
@@ -47,6 +52,8 @@ export function StaffShell({ children }: { children: ReactNode }) {
   const { data: user, isPending } = useSession();
   const logout = useLogout();
   const [menuOpen, setMenuOpen] = useState(false);
+  const branch = useCurrentBranch();
+  const selectBranch = useSelectBranch();
   useStaffRealtime(Boolean(user));
 
   useEffect(() => {
@@ -64,7 +71,6 @@ export function StaffShell({ children }: { children: ReactNode }) {
   }
 
   const allowed = canAccessRoute(user.role, pathname);
-  const branch = user.branches[0];
   const active = activeRoute(pathname);
   const fullBleed = allowed && FULL_BLEED.some((p) => p.test(pathname));
   const onLogout = () => logout.mutate(undefined, { onSettled: () => router.replace('/login') });
@@ -72,9 +78,29 @@ export function StaffShell({ children }: { children: ReactNode }) {
   const nav = (onNavigate?: () => void) => (
     <>
       <div className="mb-3 px-2 pt-1">
-        <p className="text-sm font-semibold">
-          {branch ? `Sucursal ${branch.name}` : 'Sin sucursal'}
-        </p>
+        {user.branches.length > 1 && branch ? (
+          <label className="block">
+            <span className="sr-only">Sucursal</span>
+            <select
+              value={branch.id}
+              onChange={(e) => {
+                selectBranch(e.target.value);
+                onNavigate?.();
+              }}
+              className="-ml-1 w-full cursor-pointer rounded-md border-0 bg-transparent py-1 pr-6 pl-1 text-sm font-semibold hover:bg-sunk focus-visible:ring-2 focus-visible:ring-acc focus-visible:outline-none"
+            >
+              {user.branches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  Sucursal {b.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <p className="text-sm font-semibold">
+            {branch ? `Sucursal ${branch.name}` : 'Sin sucursal'}
+          </p>
+        )}
         <p className="text-xs text-mute">{ROLE_LABEL[user.role]}</p>
       </div>
       <ul className="grid gap-0.5">

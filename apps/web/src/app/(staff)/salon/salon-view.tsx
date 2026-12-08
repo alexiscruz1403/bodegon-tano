@@ -17,6 +17,7 @@ import { LiveIndicator } from '@/components/ui/live-indicator';
 import { EmptyState, ErrorBanner, Loading } from '@/components/ui/states';
 import { useAreas } from '@/lib/floor';
 import { plural } from '@/lib/format';
+import { useCurrentBranch } from '@/lib/branch';
 import { useSession } from '@/lib/session';
 import { useNow } from '@/lib/use-now';
 import { cn } from '@/lib/utils';
@@ -33,7 +34,7 @@ function urgency(t: DiningTable): number {
 /** Plano en vivo del salón con el panel de la mesa elegida (DESIGN §12.4). */
 export function SalonView() {
   const { data: user } = useSession();
-  const branch = user?.branches[0];
+  const branch = useCurrentBranch();
   const areas = useAreas(branch?.id, { live: true });
   const now = useNow(30_000);
   const [areaId, setAreaId] = useState<string | null>(null);

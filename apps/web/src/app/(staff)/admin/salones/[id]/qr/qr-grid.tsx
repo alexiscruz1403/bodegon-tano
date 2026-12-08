@@ -10,12 +10,11 @@ import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorBanner, Loading, errorMessage } from '@/components/ui/states';
 import { apiBlob } from '@/lib/api-client';
 import { useAreas } from '@/lib/floor';
-import { useSession } from '@/lib/session';
+import { useCurrentBranch } from '@/lib/branch';
 
 /** QR por mesa de un salón: copiar enlace, descargar PNG, ver y regenerar (DESIGN §12.7). */
 export function QrGrid({ areaId }: { areaId: string }) {
-  const { data: user } = useSession();
-  const branch = user?.branches[0];
+  const branch = useCurrentBranch();
   const areas = useAreas(branch?.id);
   const [open, setOpen] = useState<DiningTable | null>(null);
 

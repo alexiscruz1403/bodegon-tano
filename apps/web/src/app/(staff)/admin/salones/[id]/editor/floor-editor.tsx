@@ -46,7 +46,7 @@ import { Label } from '@/components/ui/label';
 import { ErrorBanner, Loading, errorMessage } from '@/components/ui/states';
 import { useAreas, useSaveLayout } from '@/lib/floor';
 import { plural } from '@/lib/format';
-import { useSession } from '@/lib/session';
+import { useCurrentBranch } from '@/lib/branch';
 import { cn } from '@/lib/utils';
 
 /** Mesa en edición. `key` identifica también a las nuevas, que todavía no tienen id. */
@@ -103,8 +103,7 @@ function describeChanges(saved: Draft[], drafts: Draft[]): string {
 
 /** Editor visual del plano (DESIGN §12.7, §10.2, §10.4). Se guarda todo junto con "Guardar plano". */
 export function FloorEditor({ areaId }: { areaId: string }) {
-  const { data: user } = useSession();
-  const branch = user?.branches[0];
+  const branch = useCurrentBranch();
   const areas = useAreas(branch?.id);
   const area = areas.data?.find((a) => a.id === areaId);
 

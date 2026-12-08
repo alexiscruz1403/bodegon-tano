@@ -6,6 +6,7 @@ import {
   type PublicMenu,
   customerNameSchema,
   customerPhoneSchema,
+  nextOpeningLabel,
 } from '@gastro/shared';
 import {
   ArrowLeft,
@@ -121,6 +122,10 @@ function Checkout({ menu }: { menu: PublicMenu }) {
   });
 
   const removedCount = lines.length - valid.length;
+  const closedError =
+    place.error instanceof ApiRequestError &&
+    (place.error.body.details as { code?: string } | undefined)?.code === 'BRANCH_CLOSED';
+  const closed = !menu.branch.isOpen || closedError;
 
   return (
     <main className="mx-auto min-h-dvh max-w-[560px] bg-panel pb-10 sm:my-6 sm:min-h-0 sm:rounded-3xl sm:shadow-mise">
@@ -269,7 +274,21 @@ function Checkout({ menu }: { menu: PublicMenu }) {
             <p className="mt-1 text-[13px] text-mute">Se paga en el local.</p>
           </section>
 
+          {closed && (
+            <p
+              role="alert"
+              className="flex gap-2 rounded-md bg-bad/10 px-3 py-2.5 text-sm text-bad"
+            >
+              <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+              {closedError
+                ? errorMessage(place.error)
+                : menu.branch.nextOpening
+                  ? `El local está cerrado. Abre ${nextOpeningLabel(menu.branch.nextOpening)}.`
+                  : 'El local está cerrado en este momento.'}
+            </p>
+          )}
           {place.isError &&
+            !closedError &&
             !(place.error instanceof ApiRequestError && place.error.status === 409) && (
               <p role="alert" className="text-sm text-bad">
                 {errorMessage(place.error)}
@@ -280,7 +299,7 @@ function Checkout({ menu }: { menu: PublicMenu }) {
             type="submit"
             size="lg"
             className="w-full"
-            disabled={valid.length === 0 || place.isPending}
+            disabled={valid.length === 0 || place.isPending || closed}
           >
             {place.isPending
               ? 'Enviando…'

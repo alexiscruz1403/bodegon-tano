@@ -3,6 +3,7 @@
 import {
   type DiningArea,
   type DiningTable,
+  type PaymentMethod,
   Role,
   type TableSessionDetail,
   closeBlockers,
@@ -11,6 +12,7 @@ import {
 import { AlertTriangle, Loader2, Minus, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { PaymentMethodPicker } from '@/components/orders/payment-method';
 import { StatusBadge } from '@/components/orders/status-badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -24,6 +26,7 @@ import { Label } from '@/components/ui/label';
 import { errorMessage } from '@/components/ui/states';
 import { useCloseSession, useOpenSession, useTransfer, useWaiters } from '@/lib/floor';
 import { formatMoney, plural } from '@/lib/format';
+import { useSession } from '@/lib/session';
 import { cn } from '@/lib/utils';
 
 const selectClass =
@@ -156,8 +159,14 @@ export function CloseTableDialog({
   onClosed?: () => void;
 }) {
   const close = useCloseSession();
+  const { data: user } = useSession();
   const blockers = closeBlockers(session.orders);
   const served = session.orders.filter((o) => o.status === 'DELIVERED');
+  const unpaid = Number(session.unpaidTotal) > 0;
+  const canCharge = unpaid && (user?.role === Role.ADMIN || user?.role === Role.CASHIER);
+  const [charge, setCharge] = useState(true);
+  const [method, setMethod] = useState<PaymentMethod>('CASH');
+  const paymentMethod = canCharge && charge ? method : undefined;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -190,6 +199,26 @@ export function CloseTableDialog({
               <span>Total de la mesa</span>
               <span className="tabular-nums">{formatMoney(session.total)}</span>
             </p>
+            {unpaid && (
+              <p className="flex justify-between text-warn">
+                <span>Sin cobrar</span>
+                <span className="tabular-nums">{formatMoney(session.unpaidTotal)}</span>
+              </p>
+            )}
+          </div>
+        )}
+        {blockers.length === 0 && canCharge && (
+          <div className="mt-4 space-y-3">
+            <label className="flex cursor-pointer items-center gap-2.5 text-[14.5px] font-semibold">
+              <input
+                type="checkbox"
+                checked={charge}
+                onChange={(e) => setCharge(e.target.checked)}
+                className="size-4 accent-[var(--acc)]"
+              />
+              Registrar cobro ahora
+            </label>
+            {charge && <PaymentMethodPicker value={method} onChange={setMethod} name="close-pay" />}
           </div>
         )}
         <DialogFooter>
@@ -202,7 +231,7 @@ export function CloseTableDialog({
               onClick={() =>
                 // mutateAsync: al cerrar, la mesa queda libre y este diálogo se desmonta antes de
                 // que corran los callbacks de mutate(); la promesa resuelve igual.
-                void close.mutateAsync(table.id).then(
+                void close.mutateAsync({ tableId: table.id, paymentMethod }).then(
                   () => {
                     toast.success(`Mesa ${table.label} cerrada`);
                     onOpenChange(false);
@@ -213,7 +242,7 @@ export function CloseTableDialog({
               }
             >
               {close.isPending && <Loader2 className="animate-spin" aria-hidden />}
-              Cerrar mesa
+              {paymentMethod ? 'Cobrar y cerrar' : 'Cerrar mesa'}
             </Button>
           )}
         </DialogFooter>

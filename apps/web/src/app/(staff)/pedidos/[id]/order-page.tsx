@@ -1,6 +1,6 @@
 'use client';
 
-import { ORDER_STATUS_LABEL } from '@gastro/shared';
+import { ORDER_STATUS_LABEL, type OrderDetail, PAYMENT_METHOD_LABEL } from '@gastro/shared';
 import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { OrderPanel } from '@/components/orders/order-panel';
@@ -9,8 +9,44 @@ import { ErrorBanner, Loading } from '@/components/ui/states';
 import { formatDateTime } from '@/lib/format';
 import { useOrder } from '@/lib/orders';
 import { useSession } from '@/lib/session';
+import { cn } from '@/lib/utils';
 
-/** Detalle de un pedido con su línea de tiempo de estados. */
+interface TimelineEntry {
+  id: string;
+  title: string;
+  at: string;
+  who: string | null;
+  note: string | null;
+  payment?: boolean;
+}
+
+/** Cambios de estado más el cobro, en orden cronológico. */
+function timeline(order: OrderDetail): TimelineEntry[] {
+  const entries: TimelineEntry[] = order.history.map((h) => ({
+    id: h.id,
+    title: h.fromStatus
+      ? ORDER_STATUS_LABEL[h.toStatus]
+      : `Creado como ${ORDER_STATUS_LABEL[h.toStatus].toLowerCase()}`,
+    at: h.createdAt,
+    who: h.changedBy?.fullName ?? 'Cliente',
+    note: h.note,
+  }));
+  if (order.paidAt) {
+    entries.push({
+      id: 'payment',
+      title: order.paymentMethod
+        ? `Cobrado en ${PAYMENT_METHOD_LABEL[order.paymentMethod].toLowerCase()}`
+        : 'Cobrado',
+      at: order.paidAt,
+      who: null,
+      note: null,
+      payment: true,
+    });
+  }
+  return entries.sort((a, b) => a.at.localeCompare(b.at));
+}
+
+/** Detalle de un pedido con su línea de tiempo de estados y cobro. */
 export function OrderPage({ id }: { id: string }) {
   const { data: user } = useSession();
   const order = useOrder(id, { live: true });
@@ -35,20 +71,19 @@ export function OrderPage({ id }: { id: string }) {
           <aside className="rounded-xl bg-panel p-5 shadow-mise lg:self-start">
             <h2 className="mb-3 text-[15px] font-semibold">Línea de tiempo</h2>
             <ol className="space-y-3 border-l-2 border-line pl-4">
-              {order.data.history.map((h) => (
+              {timeline(order.data).map((h) => (
                 <li key={h.id} className="relative">
                   <span
                     aria-hidden
-                    className="absolute top-1.5 -left-[21px] size-2.5 rounded-full bg-acc"
+                    className={cn(
+                      'absolute top-1.5 -left-[21px] size-2.5 rounded-full',
+                      h.payment ? 'bg-ok' : 'bg-acc',
+                    )}
                   />
-                  <b className="block text-sm">
-                    {h.fromStatus
-                      ? ORDER_STATUS_LABEL[h.toStatus]
-                      : `Creado como ${ORDER_STATUS_LABEL[h.toStatus].toLowerCase()}`}
-                  </b>
+                  <b className="block text-sm">{h.title}</b>
                   <span className="flex gap-2.5 text-[13px] text-mute">
-                    <span className="tabular-nums">{formatDateTime(h.createdAt)}</span>
-                    <span>{h.changedBy?.fullName ?? 'Cliente'}</span>
+                    <span className="tabular-nums">{formatDateTime(h.at)}</span>
+                    {h.who && <span>{h.who}</span>}
                   </span>
                   {h.note && <span className="block text-[13px] text-mute italic">{h.note}</span>}
                 </li>
