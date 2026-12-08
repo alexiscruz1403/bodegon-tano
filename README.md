@@ -16,17 +16,25 @@ código. Nada se recarga: todo llega por socket.
 ## Qué hace
 
 - **Carta pública** por sucursal (`/r/[restaurante]/[sucursal]`) y por QR de mesa (`/m/[qrToken]`), con
-  variantes, adicionales, notas y disponibilidad en vivo.
+  variantes, adicionales, notas y disponibilidad en vivo. Fuera del horario de la sucursal muestra el local
+  cerrado, cuándo abre y no toma pedidos.
 - **Pedidos** para mesa, para retirar u online, con máquina de estados compartida entre API y web
   (pendiente, confirmado, en preparación, listo, entregado, cancelado).
 - **Caja y salón**: confirmar, modificar, cancelar y cobrar; entrega por número + código de 4 caracteres.
 - **Cocina (KDS)**: tickets por orden de llegada con reloj contra el tiempo estimado, avisos de nuevo,
-  modificado y demorado, sonido para pedidos nuevos y atajos de teclado.
+  modificado y demorado, sonido para pedidos nuevos, atajos de teclado y estado por ítem (tocar un ítem lo
+  pasa a preparando y a listo; con todos listos, el pedido queda listo).
 - **Seguimiento del cliente** (`/pedido/[token]`) y **pantalla de retiro** para la TV del local
   (`/pantalla/[restaurante]/[sucursal]`), sin datos personales.
 - **Salón y mesas**: plano en vivo para el mozo con estados (libre, ocupada, reservada), mesas propias,
   pedidos que se suman a la sesión de la mesa con su total, transferencias entre mesas y cierre que avisa si
-  falta entregar algo. Un pedido por QR en una mesa libre la abre sola.
+  falta entregar algo. La caja puede cerrar la mesa registrando el cobro de lo pendiente. Un pedido por QR en
+  una mesa libre la abre sola.
+- **Multi-sucursal**: selector de sucursal en el panel, usuarios asignados a una o más sucursales (validado
+  en la API), horarios con franjas que cruzan medianoche, cierres excepcionales y disponibilidad de
+  productos por sucursal.
+- **Historial** con filtros por fecha, estado, tipo, mozo, mesa y cobro (guardados en la URL) y detalle con
+  línea de tiempo.
 - **Administración**: carta, sucursales, salones con editor visual del plano (arrastrar, forma, tamaño,
   rotación y capacidad), QR por mesa, usuarios y roles.
 
@@ -124,22 +132,28 @@ Abrí cada pantalla en una ventana distinta (o en otro navegador) para ver los c
 | Pantalla           | URL                                                 |
 | ------------------ | --------------------------------------------------- |
 | Carta online       | http://localhost:3000/r/almacen-tano/palermo        |
+| Carta con horarios | http://localhost:3000/r/almacen-tano/belgrano       |
 | Caja               | http://localhost:3000/caja (usuario `caja@`)        |
 | Cocina             | http://localhost:3000/cocina (usuario `cocina@`)    |
 | Pantalla de retiro | http://localhost:3000/pantalla/almacen-tano/palermo |
 
-El plano y los QR de cada salón están en Administración, Salones y mesas.
+El plano y los QR de cada salón están en Administración, Salones y mesas. Palermo no tiene horarios
+cargados (siempre abierta, para probar a cualquier hora); Belgrano tiene horario de mediodía y noche, un
+cierre por Navidad y un producto que solo ahí figura sin stock.
 
 ### Usuarios demo
 
 Todos usan la contraseña definida en `SEED_DEMO_PASSWORD` (por defecto `demo-almacen-2026`).
 
-| Rol            | Email                     | Entra a   |
-| -------------- | ------------------------- | --------- |
-| Administración | `admin@almacentano.demo`  | `/admin`  |
-| Caja           | `caja@almacentano.demo`   | `/caja`   |
-| Mozo           | `mozo@almacentano.demo`   | `/salon`  |
-| Cocina         | `cocina@almacentano.demo` | `/cocina` |
+| Rol            | Email                            | Entra a   |
+| -------------- | -------------------------------- | --------- |
+| Administración | `admin@almacentano.demo`         | `/admin`  |
+| Caja           | `caja@almacentano.demo`          | `/caja`   |
+| Mozo           | `mozo@almacentano.demo`          | `/salon`  |
+| Cocina         | `cocina@almacentano.demo`        | `/cocina` |
+| Mozo Belgrano  | `mozo.belgrano@almacentano.demo` | `/salon`  |
+
+El admin ve las dos sucursales y cambia entre ellas desde el panel; el resto, solo las asignadas.
 
 ## Scripts
 
