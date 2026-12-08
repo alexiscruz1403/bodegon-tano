@@ -5,7 +5,7 @@ pantalla de cocina en tiempo real y pantalla de pedidos listos. Proyecto de port
 
 **Stack:** Next.js (App Router), NestJS, Socket.IO, PostgreSQL + Prisma, TypeScript estricto, pnpm + Turborepo.
 
-> Estado: **MVP completo (Etapa 3: tiempo real, cocina y retiro)**.
+> Estado: **Etapa 4 (salón y mesas)** sobre el MVP completo (Etapas 0 a 3).
 
 ![Demo: pedido online, caja, cocina, pantalla de retiro y entrega con código](.github/media/demo.gif)
 
@@ -24,7 +24,11 @@ código. Nada se recarga: todo llega por socket.
   modificado y demorado, sonido para pedidos nuevos y atajos de teclado.
 - **Seguimiento del cliente** (`/pedido/[token]`) y **pantalla de retiro** para la TV del local
   (`/pantalla/[restaurante]/[sucursal]`), sin datos personales.
-- **Administración**: carta, sucursales, mesas con QR, usuarios y roles.
+- **Salón y mesas**: plano en vivo para el mozo con estados (libre, ocupada, reservada), mesas propias,
+  pedidos que se suman a la sesión de la mesa con su total, transferencias entre mesas y cierre que avisa si
+  falta entregar algo. Un pedido por QR en una mesa libre la abre sola.
+- **Administración**: carta, sucursales, salones con editor visual del plano (arrastrar, forma, tamaño,
+  rotación y capacidad), QR por mesa, usuarios y roles.
 
 ## Arquitectura
 
@@ -70,7 +74,7 @@ Socket.IO en el namespace `/realtime` (path `/socket.io`, mismo origen que la we
 | Room                  | Quién entra                                  | Recibe                                              |
 | --------------------- | -------------------------------------------- | --------------------------------------------------- |
 | `branch:{id}:kitchen` | Cocina y admin, al conectar con su JWT       | `order.created`, `order.updated`, cambios de estado |
-| `branch:{id}:staff`   | Caja, mozos y admin, al conectar con su JWT  | Todos los eventos de pedidos de la sucursal         |
+| `branch:{id}:staff`   | Caja, mozos y admin, al conectar con su JWT  | Eventos de pedidos y de mesas de la sucursal        |
 | `branch:{id}:pickup`  | Pantalla de retiro, con `join` público       | `pickup.board_updated` (solo números)               |
 | `order:{token}`       | Página de seguimiento, con `join` y su token | `order.status_changed`                              |
 
@@ -85,7 +89,7 @@ Socket.IO en el namespace `/realtime` (path `/socket.io`, mismo origen que la we
 apps/
   api/        NestJS: API REST /api/v1, gateway Socket.IO, Prisma, auth JWT + refresh rotativo
   web/        Next.js: carta pública, seguimiento, pantalla de retiro y panel del personal (diseño "Mise")
-    e2e/      Playwright: flujo completo con cliente, caja, cocina y TV a la vez
+    e2e/      Playwright: flujo completo con cliente, caja, cocina y TV a la vez, y salón del mozo
 packages/
   shared/     Enums, esquemas Zod, máquina de estados del pedido, eventos y rooms de tiempo real
   config/     tsconfig y ESLint compartidos
@@ -124,7 +128,7 @@ Abrí cada pantalla en una ventana distinta (o en otro navegador) para ver los c
 | Cocina             | http://localhost:3000/cocina (usuario `cocina@`)    |
 | Pantalla de retiro | http://localhost:3000/pantalla/almacen-tano/palermo |
 
-Los QR de las mesas están en Administración, Mesas.
+El plano y los QR de cada salón están en Administración, Salones y mesas.
 
 ### Usuarios demo
 
