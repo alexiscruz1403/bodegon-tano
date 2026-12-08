@@ -135,13 +135,19 @@ test('caja: cierra una mesa registrando el cobro', async ({ browser }) => {
         items: [{ productId: product.id, quantity: 2, modifierOptionIds: [] }],
       },
     })
-  ).json()) as { id: string };
+  ).json()) as { id: string; orderNumber: number };
   for (const status of ['PREPARING', 'READY', 'DELIVERED']) {
     const res = await api.patch(`/api/v1/orders/${order.id}/status`, { headers, data: { status } });
     expect(res.ok()).toBe(true);
   }
 
-  const cashier = await staff(browser, 'caja@almacentano.demo', '/salon');
+  // Entregado y sin cobrar: sigue en caja, en "Por cobrar".
+  const cashier = await staff(browser, 'caja@almacentano.demo', '/caja');
+  await cashier.getByRole('button', { name: /^Por cobrar/ }).click();
+  const row = cashier.getByRole('button', { name: new RegExp(`^#${order.orderNumber} `) });
+  await expect(row).toContainText('Sin cobrar');
+
+  await cashier.goto('/salon');
   await tile(cashier, CASH_TABLE).click();
   await cashier.getByRole('button', { name: 'Cerrar mesa' }).click();
   const close = cashier.getByRole('alertdialog');
@@ -156,6 +162,11 @@ test('caja: cierra una mesa registrando el cobro', async ({ browser }) => {
     paymentMethod: string;
   };
   expect(paid).toMatchObject({ paymentStatus: 'PAID', paymentMethod: 'CARD' });
+
+  // Cobrado y entregado: ya no está en caja.
+  await cashier.goto('/caja');
+  await cashier.getByRole('button', { name: /^Por cobrar/ }).click();
+  await expect(row).toHaveCount(0);
   await api.dispose();
 });
 

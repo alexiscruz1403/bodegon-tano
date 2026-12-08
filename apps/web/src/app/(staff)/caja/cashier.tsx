@@ -25,16 +25,30 @@ import { useSession } from '@/lib/session';
 import { useMediaQuery } from '@/lib/use-media-query';
 import { cn } from '@/lib/utils';
 
-const FILTERS: { id: string; label: string; statuses: readonly OrderStatus[] }[] = [
-  { id: 'all', label: 'Todos', statuses: ACTIVE_ORDER_STATUSES },
-  { id: 'pending', label: 'Por confirmar', statuses: ['PENDING'] },
-  { id: 'progress', label: 'En curso', statuses: ['CONFIRMED', 'PREPARING'] },
-  { id: 'ready', label: 'Listos', statuses: ['READY'] },
+/** Entregado en el salón pero sin cobrar: sigue en caja hasta que se cobre. */
+const toCharge = (o: OrderSummary) => o.status === 'DELIVERED' && o.paymentStatus === 'UNPAID';
+const inStatus =
+  (...statuses: OrderStatus[]) =>
+  (o: OrderSummary) =>
+    statuses.includes(o.status);
+
+const FILTERS: { id: string; label: string; match: (o: OrderSummary) => boolean }[] = [
+  { id: 'all', label: 'Todos', match: () => true },
+  { id: 'pending', label: 'Por confirmar', match: inStatus('PENDING') },
+  { id: 'progress', label: 'En curso', match: inStatus('CONFIRMED', 'PREPARING') },
+  { id: 'ready', label: 'Listos', match: inStatus('READY') },
+  { id: 'charge', label: 'Por cobrar', match: toCharge },
 ];
 
 const ACTIVE_QUERY = { status: ACTIVE_ORDER_STATUSES.join(','), limit: 100 };
+const TO_CHARGE_QUERY = {
+  status: 'DELIVERED',
+  type: 'DINE_IN',
+  paymentStatus: 'UNPAID',
+  limit: 100,
+} as const;
 
-/** Caja: pedidos abiertos de la sucursal, con detalle y acciones (RF-ORD-02/06/07). */
+/** Caja: pedidos abiertos y los de mesa entregados sin cobrar, con detalle y acciones (RF-ORD-02/06/07/10). */
 export function Cashier() {
   const { data: user } = useSession();
   const branch = useCurrentBranch();
@@ -46,10 +60,11 @@ export function Cashier() {
   const [pickupOpen, setPickupOpen] = useState(false);
 
   const list = useBranchOrders(branch?.id, ACTIVE_QUERY, { live: true });
+  const charge = useBranchOrders(branch?.id, TO_CHARGE_QUERY, { live: true });
   const orders = useMemo(() => list.data?.data ?? [], [list.data]);
-  const visible = orders.filter((o) =>
-    FILTERS.find((f) => f.id === filter)!.statuses.includes(o.status),
-  );
+  // Los de mesa entregados y sin cobrar van al final: primero lo que todavía está en curso.
+  const all = useMemo(() => [...orders, ...(charge.data?.data ?? [])], [orders, charge.data]);
+  const visible = all.filter(FILTERS.find((f) => f.id === filter)!.match);
   const selected = useOrder(selectedId, { live: true });
   // En pantallas chicas el detalle se abre en un panel en lugar de ir debajo de la lista.
   const wide = useMediaQuery('(min-width: 1280px)', true);
@@ -141,7 +156,7 @@ export function Cashier() {
             aria-label="Filtro"
           >
             {FILTERS.map((f) => {
-              const count = orders.filter((o) => f.statuses.includes(o.status)).length;
+              const count = all.filter(f.match).length;
               return (
                 <button
                   key={f.id}
@@ -238,7 +253,10 @@ function OrderRow({
             <span className="tabular-nums">{formatMoney(o.total)}</span>
           </span>
         </span>
-        <StatusBadge status={o.status} />
+        <span className="grid justify-items-end gap-1">
+          <StatusBadge status={o.status} />
+          {toCharge(o) && <span className="text-xs font-semibold text-warn">Sin cobrar</span>}
+        </span>
       </button>
     </li>
   );

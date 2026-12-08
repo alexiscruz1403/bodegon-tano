@@ -157,13 +157,13 @@ function BranchDialog({ editing, onClose }: { editing: Editing | null; onClose: 
           </div>
           <div>
             <Label htmlFor="branch-slug">Dirección de la carta</Label>
-            <div className="flex items-center rounded-md shadow-[inset_0_0_0_1px_var(--line2)] focus-within:shadow-[inset_0_0_0_1px_var(--acc)]">
-              <span className="pl-3 text-sm whitespace-nowrap text-mute">
+            <div className="flex items-center rounded-md bg-panel shadow-[inset_0_0_0_1px_var(--line2)] focus-within:shadow-[inset_0_0_0_1px_var(--acc)]">
+              <span className="shrink-0 pl-3 text-sm whitespace-nowrap text-mute">
                 /r/{restaurant.data?.slug ?? '…'}/
               </span>
               <Input
                 id="branch-slug"
-                className="shadow-none focus:shadow-none"
+                className="min-w-0 flex-1 bg-transparent pl-0.5 shadow-none focus:shadow-none aria-invalid:shadow-none"
                 aria-invalid={Boolean(errors.slug)}
                 aria-describedby="branch-slug-help"
                 {...register('slug', { onChange: () => setSlugTouched(true) })}

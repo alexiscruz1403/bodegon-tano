@@ -17,6 +17,7 @@ import {
   useRestaurant,
   useUpdateRestaurant,
 } from '@/lib/catalog';
+import { useCurrentBranch } from '@/lib/branch';
 import { formatMoney } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -37,7 +38,10 @@ function detail(p: ProductSummary): string {
 
 export default function ProductsPage() {
   const categories = useCategories();
-  const products = useProducts();
+  // La disponibilidad que se ve y se cambia acá es la de la sucursal actual, igual que en
+  // Disponibilidad: las dos pantallas comparten la misma consulta.
+  const branch = useCurrentBranch();
+  const products = useProducts(branch?.id);
   const availability = useProductAvailability();
   const [query, setQuery] = useState('');
   const [onlyUnavailable, setOnlyUnavailable] = useState(false);
@@ -118,6 +122,11 @@ export default function ProductsPage() {
             </button>
           ))}
         </div>
+        {branch && (
+          <p className="w-full text-xs text-mute sm:order-last">
+            Los interruptores marcan la disponibilidad en {branch.name}.
+          </p>
+        )}
         <Button asChild className="ml-auto">
           <Link href="/admin/carta/productos/nuevo" aria-label="Nuevo producto">
             <Plus aria-hidden />
@@ -182,7 +191,7 @@ export default function ProductsPage() {
                       aria-label={`Disponible: ${p.name}`}
                       onCheckedChange={(isAvailable) =>
                         availability.mutate(
-                          { id: p.id, isAvailable },
+                          { id: p.id, isAvailable, branchId: branch?.id },
                           {
                             onSuccess: () =>
                               toast.success(

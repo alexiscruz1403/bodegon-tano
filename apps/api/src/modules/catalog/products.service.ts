@@ -137,13 +137,17 @@ export class ProductsService {
   }
 
   async update(restaurantId: string, id: string, dto: ProductUpdateDto): Promise<Product> {
-    await this.find(this.prisma, restaurantId, id);
+    const current = await this.find(this.prisma, restaurantId, id);
     if (dto.categoryId) await this.categories.assertOwned(restaurantId, dto.categoryId);
     if (dto.modifierGroupIds) await this.assertGroupsOwned(restaurantId, dto.modifierGroupIds);
     const { variants, modifierGroupIds, ...data } = dto;
 
     await this.prisma.$transaction(async (tx) => {
       await tx.product.update({ where: { id }, data });
+      // Cambiar la disponibilidad general la aplica a todas las sucursales.
+      if (dto.isAvailable !== undefined && dto.isAvailable !== current.isAvailable) {
+        await tx.branchProductAvailability.deleteMany({ where: { productId: id } });
+      }
       if (variants) {
         const existing = await tx.productVariant.findMany({
           where: { productId: id, isActive: true },
@@ -197,7 +201,11 @@ export class ProductsService {
   ): Promise<Product> {
     await this.find(this.prisma, user.restaurantId, id);
     if (!branchId) {
-      await this.prisma.product.update({ where: { id }, data: { isAvailable } });
+      // Sin sucursal es el valor general: vale para todas y descarta lo marcado en cada una.
+      await this.prisma.$transaction([
+        this.prisma.product.update({ where: { id }, data: { isAvailable } }),
+        this.prisma.branchProductAvailability.deleteMany({ where: { productId: id } }),
+      ]);
       return this.get(user.restaurantId, id);
     }
     await this.branchAccess.assert(user, branchId);
