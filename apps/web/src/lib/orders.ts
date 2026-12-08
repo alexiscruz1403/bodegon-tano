@@ -147,7 +147,12 @@ function useOrderMutation<TVars>(fn: (vars: TVars) => Promise<OrderDetail>) {
   return useMutation({
     mutationFn: fn,
     onSuccess: (order) => qc.setQueryData(orderKeys.detail(order.id), order),
-    onSettled: () => qc.invalidateQueries({ queryKey: ['orders', 'list'] }),
+    // El plano también: los puntos de cada mesa y el total dependen de los pedidos.
+    onSettled: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: ['orders', 'list'] }),
+        qc.invalidateQueries({ queryKey: ['floor'] }),
+      ]),
   });
 }
 

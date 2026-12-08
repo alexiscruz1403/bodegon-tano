@@ -142,10 +142,20 @@ function Editor({ area, areas }: { area: DiningArea; areas: DiningArea[] }) {
 
   const doSave = (then?: () => void) => {
     const body = {
-      tables: drafts.map(({ key: _key, areaId, ...t }) => ({
-        ...t,
-        ...(areaId !== area.id ? { areaId } : {}),
-      })),
+      tables: drafts.map(
+        ({ id, label, capacity, shape, posX, posY, width, height, rotation, areaId }) => ({
+          ...(id ? { id } : {}),
+          label,
+          capacity,
+          shape,
+          posX,
+          posY,
+          width,
+          height,
+          rotation,
+          ...(areaId !== area.id ? { areaId } : {}),
+        }),
+      ),
     };
     const parsed = layoutInputSchema.safeParse(body);
     if (!parsed.success) {
