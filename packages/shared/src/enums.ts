@@ -25,6 +25,8 @@ export const TableStatus = {
   RESERVED: 'RESERVED',
 } as const;
 export type TableStatus = (typeof TableStatus)[keyof typeof TableStatus];
+export const TABLE_STATUSES = Object.values(TableStatus) as [TableStatus, ...TableStatus[]];
+export const tableStatusSchema = z.enum(TABLE_STATUSES);
 
 export const TableShape = {
   SQUARE: 'SQUARE',
@@ -32,6 +34,8 @@ export const TableShape = {
   RECTANGLE: 'RECTANGLE',
 } as const;
 export type TableShape = (typeof TableShape)[keyof typeof TableShape];
+export const TABLE_SHAPES = Object.values(TableShape) as [TableShape, ...TableShape[]];
+export const tableShapeSchema = z.enum(TABLE_SHAPES);
 
 export const OrderType = {
   DINE_IN: 'DINE_IN',

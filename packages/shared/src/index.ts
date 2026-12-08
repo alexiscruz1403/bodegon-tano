@@ -6,6 +6,7 @@ export * from './api';
 export * from './catalog';
 export * from './pricing';
 export * from './floor';
+export * from './floor-policies';
 export * from './orders';
 export * from './order-policies';
 export * from './realtime';

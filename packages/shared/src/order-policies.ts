@@ -5,7 +5,8 @@ import { canTransition } from './order-status';
  * Reglas finas de la matriz de permisos (SPEC §5.2) para pedidos. Funciones puras: las usa la API
  * para autorizar y el panel para mostrar solo las acciones posibles.
  *
- * La nota 1 (el mozo solo opera sus mesas asignadas) llega con las sesiones de mesa (Etapa 4).
+ * La nota 1 (el mozo solo opera sus mesas) depende de la mesa del pedido: ver `canOperateTable`
+ * en `floor-policies.ts`, que la API aplica además de estas reglas por rol.
  */
 
 const FLOOR_ROLES: readonly Role[] = [Role.ADMIN, Role.WAITER, Role.CASHIER];

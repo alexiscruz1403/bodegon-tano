@@ -15,6 +15,10 @@ export const RealtimeEvent = {
   ORDER_STATUS_CHANGED: 'order.status_changed',
   ORDER_CANCELLED: 'order.cancelled',
   PICKUP_BOARD_UPDATED: 'pickup.board_updated',
+  TABLE_UPDATED: 'table.updated',
+  TABLE_SESSION_OPENED: 'table.session_opened',
+  TABLE_SESSION_CLOSED: 'table.session_closed',
+  ORDER_TRANSFERRED: 'order.transferred',
 } as const;
 export type RealtimeEvent = (typeof RealtimeEvent)[keyof typeof RealtimeEvent];
 
@@ -26,6 +30,15 @@ export const ORDER_EVENTS = [
   RealtimeEvent.ORDER_CANCELLED,
 ] as const;
 export type OrderEvent = (typeof ORDER_EVENTS)[number];
+
+/** Eventos del salón: solo viajan a la room del personal. */
+export const FLOOR_EVENTS = [
+  RealtimeEvent.TABLE_UPDATED,
+  RealtimeEvent.TABLE_SESSION_OPENED,
+  RealtimeEvent.TABLE_SESSION_CLOSED,
+  RealtimeEvent.ORDER_TRANSFERRED,
+] as const;
+export type FloorEvent = (typeof FLOOR_EVENTS)[number];
 
 /** Mensaje del cliente para unirse a una room pública. */
 export const JOIN_MESSAGE = 'join';
@@ -45,6 +58,16 @@ export interface OrderEventPayload {
   orderNumber: number;
   from: OrderStatus | null;
   to: OrderStatus;
+  at: string;
+}
+
+/** Payload de los eventos del salón: qué mesas cambiaron (el plano se vuelve a pedir por REST). */
+export interface FloorEventPayload {
+  event: FloorEvent;
+  branchId: string;
+  tableIds: string[];
+  sessionId?: string;
+  orderIds?: string[];
   at: string;
 }
 
