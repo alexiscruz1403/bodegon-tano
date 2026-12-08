@@ -108,7 +108,6 @@ export class FloorService {
 
   /** Plano de la sucursal. `includeInactive` es para la administración de salones. */
   async areas(user: RequestUser, branchId: string, includeInactive = false): Promise<DiningArea[]> {
-    await this.branchAccess.assert(user, branchId);
     const areas = await this.prisma.diningArea.findMany({
       where: {
         branchId,
@@ -129,7 +128,6 @@ export class FloorService {
   }
 
   async createArea(user: RequestUser, branchId: string, dto: AreaInput): Promise<DiningArea> {
-    await this.branchAccess.assert(user, branchId);
     const last = await this.prisma.diningArea.aggregate({
       where: { branchId },
       _max: { sortOrder: true },
@@ -351,7 +349,6 @@ export class FloorService {
 
   /** Mozos activos de la sucursal, para asignar mesas. */
   async waiters(user: RequestUser, branchId: string): Promise<StaffRef[]> {
-    await this.branchAccess.assert(user, branchId);
     return this.prisma.user.findMany({
       where: {
         restaurantId: user.restaurantId,

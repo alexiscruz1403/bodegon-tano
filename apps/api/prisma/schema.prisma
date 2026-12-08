@@ -389,8 +389,8 @@ model BranchProductAvailability {
   isAvailable Boolean  @map("is_available")
   updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  branch  Branch  @relation(fields: [branchId], references: [id])
-  product Product @relation(fields: [productId], references: [id])
+  branch  Branch  @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@id([branchId, productId])
   @@map("branch_product_availability")
@@ -456,6 +456,8 @@ model OrderItem {
   subtotal    Decimal    @db.Decimal(12, 2)
   notes       String?    @db.VarChar(200)
   status      ItemStatus @default(PENDING)
+  /// Orden de carga dentro del pedido (el orden físico de las filas cambia con cada UPDATE).
+  position    Int        @default(0) @db.SmallInt
 
   order     Order               @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product   Product             @relation(fields: [productId], references: [id])

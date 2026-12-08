@@ -36,7 +36,7 @@ export class ProductsController {
     @CurrentUser() user: RequestUser,
     @Query() query: ProductQueryDto,
   ): Promise<ProductSummary[]> {
-    return this.products.list(user.restaurantId, query);
+    return this.products.list(user, query);
   }
 
   @Post('products')
@@ -68,7 +68,7 @@ export class ProductsController {
     return this.products.remove(user.restaurantId, id);
   }
 
-  /** Disponibilidad global (MVP). Caja y cocina también la cambian. */
+  /** Disponibilidad global o por sucursal (`branchId`). Caja y cocina también la cambian. */
   @Patch('products/:id/availability')
   @Roles(Role.ADMIN, Role.CASHIER, Role.COOK)
   setAvailability(
@@ -76,7 +76,7 @@ export class ProductsController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: AvailabilityDto,
   ): Promise<Product> {
-    return this.products.setAvailability(user.restaurantId, id, dto.isAvailable);
+    return this.products.setAvailability(user, id, dto.isAvailable, dto.branchId);
   }
 
   @Post('products/:id/variants')

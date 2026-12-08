@@ -1,6 +1,7 @@
 /**
- * Seed de demo: restaurante "Almacén Tano", sucursal Palermo, un usuario por rol,
- * carta con variantes y adicionales, y mesas en lista con su QR.
+ * Seed de demo: restaurante "Almacén Tano" con dos sucursales. Palermo (sin horarios cargados:
+ * siempre abierta, para que la demo funcione a cualquier hora) y Belgrano (con horarios, un cierre
+ * y disponibilidad propia). Un usuario por rol, carta con variantes y adicionales, y mesas con QR.
  * Es idempotente: borra los datos del restaurante demo y los vuelve a crear.
  */
 import 'dotenv/config';
@@ -22,6 +23,20 @@ const USERS: { email: string; fullName: string; role: UserRole }[] = [
   { email: `mozo@${DEMO_DOMAIN}`, fullName: 'Diego Paz', role: 'WAITER' },
   { email: `cocina@${DEMO_DOMAIN}`, fullName: 'Raúl Gómez', role: 'COOK' },
 ];
+
+/** Personal que trabaja solo en Belgrano. */
+const BELGRANO_USERS: { email: string; fullName: string; role: UserRole }[] = [
+  { email: `mozo.belgrano@${DEMO_DOMAIN}`, fullName: 'Lucía Fernández', role: 'WAITER' },
+];
+
+/** Mediodía y noche de martes a domingo; viernes y sábado la noche cruza la medianoche. */
+const BELGRANO_HOURS: { dayOfWeek: number; opensAt: string; closesAt: string }[] = [
+  ...[2, 3, 4, 5, 6, 0].map((dayOfWeek) => ({ dayOfWeek, opensAt: '12:00', closesAt: '15:30' })),
+  ...[2, 3, 4, 0].map((dayOfWeek) => ({ dayOfWeek, opensAt: '20:00', closesAt: '23:30' })),
+  ...[5, 6].map((dayOfWeek) => ({ dayOfWeek, opensAt: '20:00', closesAt: '01:30' })),
+];
+
+const time = (hhmm: string) => new Date(`1970-01-01T${hhmm}:00Z`);
 
 const CATEGORIES = [
   { key: 'empanadas', name: 'Empanadas' },
@@ -246,14 +261,49 @@ async function main(): Promise<void> {
     },
   });
 
+  const belgrano = await prisma.branch.create({
+    data: {
+      restaurantId: restaurant.id,
+      name: 'Belgrano',
+      slug: 'belgrano',
+      address: 'Av. Cabildo 2000, Belgrano, CABA',
+      phone: '+54 11 4000-0002',
+      openingHours: {
+        create: BELGRANO_HOURS.map((h) => ({
+          dayOfWeek: h.dayOfWeek,
+          opensAt: time(h.opensAt),
+          closesAt: time(h.closesAt),
+        })),
+      },
+      closures: {
+        create: {
+          date: new Date(`${new Date().getFullYear()}-12-25T00:00:00Z`),
+          reason: 'Navidad',
+        },
+      },
+    },
+  });
+
   const passwordHash = await argon2.hash(password);
   for (const u of USERS) {
+    // Administración trabaja en las dos sucursales; el resto, en Palermo.
+    const branchIds = u.role === 'ADMIN' ? [branch.id, belgrano.id] : [branch.id];
     await prisma.user.create({
       data: {
         ...u,
         restaurantId: restaurant.id,
         passwordHash,
-        branches: { create: { branchId: branch.id } },
+        branches: { create: branchIds.map((branchId) => ({ branchId })) },
+      },
+    });
+  }
+  for (const u of BELGRANO_USERS) {
+    await prisma.user.create({
+      data: {
+        ...u,
+        restaurantId: restaurant.id,
+        passwordHash,
+        branches: { create: { branchId: belgrano.id } },
       },
     });
   }
@@ -348,9 +398,35 @@ async function main(): Promise<void> {
     })),
   });
 
+  // Belgrano: un salón chico y un plato que ahí no se hace.
+  const belgranoArea = await prisma.diningArea.create({
+    data: { branchId: belgrano.id, name: 'Salón', width: 800, height: 500 },
+  });
+  await prisma.table.createMany({
+    data: ['1', '2', '3', '4', '5', '6'].map((label, i) => ({
+      branchId: belgrano.id,
+      areaId: belgranoArea.id,
+      label,
+      capacity: 4,
+      posX: 60 + (i % 3) * 160,
+      posY: 60 + Math.floor(i / 3) * 180,
+      qrToken: qrToken(),
+    })),
+  });
+  const notInBelgrano = await prisma.product.findFirst({
+    where: { restaurantId: restaurant.id, isAvailable: true },
+    orderBy: [{ category: { sortOrder: 'desc' } }, { sortOrder: 'desc' }],
+  });
+  if (notInBelgrano) {
+    await prisma.branchProductAvailability.create({
+      data: { branchId: belgrano.id, productId: notInBelgrano.id, isAvailable: false },
+    });
+  }
+
   console.log(
-    `Seed listo: ${restaurant.name} / ${branch.name}, ${USERS.length} usuarios, ` +
-      `${PRODUCTS.length} productos, ${TABLES.length + TERRACE_TABLES.length} mesas.`,
+    `Seed listo: ${restaurant.name} / ${branch.name} y ${belgrano.name}, ` +
+      `${USERS.length + BELGRANO_USERS.length} usuarios, ${PRODUCTS.length} productos, ` +
+      `${TABLES.length + TERRACE_TABLES.length + 6} mesas.`,
   );
 }
 

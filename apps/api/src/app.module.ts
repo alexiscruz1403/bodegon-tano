@@ -6,11 +6,14 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
 import { ZodValidationPipe } from 'nestjs-zod';
+import { CommonModule } from './common/common.module';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
+import { BranchAccessGuard } from './common/guards/branch-access.guard';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
 import { validateEnv } from './config/env';
 import { AuthModule } from './modules/auth/auth.module';
+import { BranchesModule } from './modules/branches/branches.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
 import { FloorModule } from './modules/floor/floor.module';
 import { HealthModule } from './modules/health/health.module';
@@ -19,6 +22,7 @@ import { MenuModule } from './modules/menu/menu.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { RealtimeModule } from './modules/realtime/realtime.module';
 import { RestaurantModule } from './modules/restaurant/restaurant.module';
+import { UsersModule } from './modules/users/users.module';
 import { UploadsModule } from './modules/uploads/uploads.module';
 import { PrismaModule } from './prisma/prisma.module';
 
@@ -50,9 +54,12 @@ const isTest = process.env.NODE_ENV === 'test';
     }),
     EventEmitterModule.forRoot(),
     PrismaModule,
+    CommonModule,
     HealthModule,
     AuthModule,
     RestaurantModule,
+    BranchesModule,
+    UsersModule,
     CatalogModule,
     MenuModule,
     UploadsModule,
@@ -67,6 +74,7 @@ const isTest = process.env.NODE_ENV === 'test';
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_GUARD, useClass: BranchAccessGuard },
   ],
 })
 export class AppModule {}

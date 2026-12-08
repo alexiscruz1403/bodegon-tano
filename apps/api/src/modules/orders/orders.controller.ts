@@ -19,6 +19,7 @@ import {
   OrderItemsDto,
   OrderListQueryDto,
   OrderStatusDto,
+  PaymentDto,
   PickupDto,
   StaffOrderDto,
 } from './dto/orders.dto';
@@ -108,5 +109,16 @@ export class OrdersController {
     @Body() dto: OrderItemsDto,
   ): Promise<OrderDetail> {
     return this.orders.updateItems(user, id, dto.items);
+  }
+
+  @Post('orders/:id/payment')
+  @Roles(Role.ADMIN, Role.CASHIER)
+  @HttpCode(HttpStatus.OK)
+  pay(
+    @CurrentUser() user: RequestUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: PaymentDto,
+  ): Promise<OrderDetail> {
+    return this.orders.registerPayment(user, id, dto.method);
   }
 }

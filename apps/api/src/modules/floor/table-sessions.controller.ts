@@ -12,7 +12,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Role, type TableSessionDetail } from '@gastro/shared';
 import { CurrentUser, type RequestUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
-import { OpenSessionDto, TransferDto } from './dto/floor.dto';
+import { CloseSessionDto, OpenSessionDto, TransferDto } from './dto/floor.dto';
 import { TableSessionsService } from './table-sessions.service';
 
 /** Abrir, ver, cerrar y transferir mesas. La nota 1 (mozo solo en sus mesas) se valida en el service. */
@@ -47,8 +47,9 @@ export class TableSessionsController {
   close(
     @CurrentUser() user: RequestUser,
     @Param('tableId', ParseUUIDPipe) tableId: string,
+    @Body() dto: CloseSessionDto,
   ): Promise<void> {
-    return this.sessions.close(user, tableId);
+    return this.sessions.close(user, tableId, dto.paymentMethod);
   }
 
   @Post('transfer')

@@ -79,3 +79,16 @@ export async function seedRestaurant(ctx: TestContext, slug: string): Promise<Se
   }
   return { restaurantId: restaurant.id, branchId: branch.id, areaId: area.id, as };
 }
+
+/** Header Authorization para un usuario creado a mano en un test. */
+export async function authFor(
+  ctx: TestContext,
+  user: { id: string; role: Role; restaurantId: string },
+): Promise<{ Authorization: string }> {
+  const payload: AccessTokenPayload = {
+    sub: user.id,
+    role: user.role,
+    restaurantId: user.restaurantId,
+  };
+  return { Authorization: `Bearer ${await ctx.app.get(JwtService).signAsync(payload)}` };
+}

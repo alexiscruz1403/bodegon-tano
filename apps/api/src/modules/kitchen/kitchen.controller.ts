@@ -3,7 +3,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { type KitchenOrder, type OrderDetail, Role } from '@gastro/shared';
 import { CurrentUser, type RequestUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
-import { KitchenStatusDto } from '../orders/dto/orders.dto';
+import { ItemStatusDto, KitchenStatusDto } from '../orders/dto/orders.dto';
 import { OrdersService } from '../orders/orders.service';
 import { KitchenService } from './kitchen.service';
 
@@ -19,11 +19,8 @@ export class KitchenController {
   ) {}
 
   @Get('branches/:branchId/kitchen/orders')
-  list(
-    @CurrentUser() user: RequestUser,
-    @Param('branchId', ParseUUIDPipe) branchId: string,
-  ): Promise<KitchenOrder[]> {
-    return this.kitchen.orders(user, branchId);
+  list(@Param('branchId', ParseUUIDPipe) branchId: string): Promise<KitchenOrder[]> {
+    return this.kitchen.orders(branchId);
   }
 
   /** Atajo: empezar (PREPARING) o terminar (READY). Valida máquina de estados y policy. */
@@ -34,5 +31,15 @@ export class KitchenController {
     @Body() dto: KitchenStatusDto,
   ): Promise<OrderDetail> {
     return this.orders.changeStatus(user, id, dto.status, null);
+  }
+
+  /** Estado por ítem (E2). Si todos quedan listos, el pedido pasa a READY. */
+  @Patch('kitchen/order-items/:itemId/status')
+  changeItemStatus(
+    @CurrentUser() user: RequestUser,
+    @Param('itemId', ParseUUIDPipe) itemId: string,
+    @Body() dto: ItemStatusDto,
+  ): Promise<OrderDetail> {
+    return this.orders.changeItemStatus(user, itemId, dto.status);
   }
 }

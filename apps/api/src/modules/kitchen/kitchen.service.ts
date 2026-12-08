@@ -1,7 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { estimatedPrepMinutes, type KitchenOrder, OrderStatus } from '@gastro/shared';
-import { BranchAccessService } from '../../common/branch-access.service';
-import { type RequestUser } from '../../common/decorators/current-user.decorator';
 import { type Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 
@@ -13,6 +11,7 @@ const kitchenInclude = {
       modifiers: { select: { name: true } },
       product: { select: { prepTimeMinutes: true } },
     },
+    orderBy: { position: 'asc' },
   },
 } satisfies Prisma.OrderInclude;
 
@@ -24,13 +23,9 @@ const MODIFIED_THRESHOLD_MS = 2_000;
 /** Consulta de la pantalla de cocina (RF-KIT-01..05). Los cambios de estado van por OrdersService. */
 @Injectable()
 export class KitchenService {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly branchAccess: BranchAccessService,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
-  async orders(user: RequestUser, branchId: string): Promise<KitchenOrder[]> {
-    await this.branchAccess.assert(user, branchId);
+  async orders(branchId: string): Promise<KitchenOrder[]> {
     const rows = await this.prisma.order.findMany({
       where: { branchId, status: { in: [OrderStatus.CONFIRMED, OrderStatus.PREPARING] } },
       include: kitchenInclude,
@@ -68,6 +63,7 @@ function toKitchen(o: KitchenRow, now: number): KitchenOrder {
       variantName: i.variantName,
       quantity: i.quantity,
       notes: i.notes,
+      status: i.status,
       modifiers: i.modifiers.map((m) => m.name),
     })),
   };
