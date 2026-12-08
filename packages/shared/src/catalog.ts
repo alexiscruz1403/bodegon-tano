@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { NextOpening } from './schedule';
 
 /** Catálogo: categorías, productos, variantes y grupos de adicionales (SPEC §2.6, §9.5). */
 
@@ -26,7 +27,11 @@ const optionalText = (max: number) =>
 export const idsSchema = z.object({ ids: z.array(z.uuid()).min(1) });
 export type IdsInput = z.infer<typeof idsSchema>;
 
-export const availabilitySchema = z.object({ isAvailable: z.boolean() });
+/** Sin `branchId` cambia la disponibilidad global; con `branchId`, solo la de esa sucursal. */
+export const availabilitySchema = z.object({
+  isAvailable: z.boolean(),
+  branchId: z.uuid().optional(),
+});
 export type AvailabilityInput = z.infer<typeof availabilitySchema>;
 
 // ── Categorías ───────────────────────────────────────────────────────────
@@ -131,6 +136,8 @@ export const productQuerySchema = z.object({
   categoryId: z.uuid().optional(),
   q: z.string().trim().max(80).optional(),
   available: z.enum(['true', 'false']).optional(),
+  /** Con sucursal, `isAvailable` refleja la disponibilidad efectiva en ella. */
+  branchId: z.uuid().optional(),
 });
 export type ProductQuery = z.infer<typeof productQuerySchema>;
 
@@ -316,7 +323,15 @@ export interface MenuCategory {
 
 export interface PublicMenu {
   restaurant: { name: string; slug: string; logoUrl: string | null; currency: string };
-  branch: { id: string; name: string; slug: string; address: string | null; isOpen: boolean };
+  branch: {
+    id: string;
+    name: string;
+    slug: string;
+    address: string | null;
+    isOpen: boolean;
+    nextOpening: NextOpening | null;
+    acceptsTakeaway: boolean;
+  };
   categories: MenuCategory[];
 }
 

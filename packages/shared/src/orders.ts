@@ -1,5 +1,14 @@
 import { z } from 'zod';
-import { OrderSource, OrderStatus, OrderType, type PaymentStatus, type ItemStatus } from './enums';
+import {
+  ItemStatus,
+  OrderSource,
+  OrderStatus,
+  OrderType,
+  type PaymentMethod,
+  type PaymentStatus,
+  paymentMethodSchema,
+  paymentStatusSchema,
+} from './enums';
 
 /** Pedidos (SPEC §2.8, §6, §9.7, §9.9). */
 
@@ -126,6 +135,8 @@ export const cancelOrderSchema = z.object({
 });
 export type CancelOrderInput = z.infer<typeof cancelOrderSchema>;
 
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
 /** `status` admite una lista separada por comas (ej. `PENDING,CONFIRMED`). */
 export const orderListQuerySchema = z.object({
   status: z
@@ -136,6 +147,12 @@ export const orderListQuerySchema = z.object({
   type: orderTypeSchema.optional(),
   source: orderSourceSchema.optional(),
   q: z.string().trim().max(80).optional(),
+  /** Rango de fechas de negocio (`YYYY-MM-DD`), ambos inclusive. */
+  from: z.string().regex(DATE_RE).optional(),
+  to: z.string().regex(DATE_RE).optional(),
+  waiterId: z.uuid().optional(),
+  tableId: z.uuid().optional(),
+  paymentStatus: paymentStatusSchema.optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
@@ -147,6 +164,16 @@ export const kitchenStatusSchema = z.object({
   status: z.enum([OrderStatus.PREPARING, OrderStatus.READY]),
 });
 export type KitchenStatusInput = z.infer<typeof kitchenStatusSchema>;
+
+/** Estado por ítem en cocina (RF-KIT-04, E2). `PENDING` deshace un toque equivocado. */
+export const itemStatusInputSchema = z.object({
+  status: z.enum([ItemStatus.PENDING, ItemStatus.PREPARING, ItemStatus.READY]),
+});
+export type ItemStatusInput = z.infer<typeof itemStatusInputSchema>;
+
+/** Registro de cobro manual, sin pasarela (RF-ORD-10). */
+export const paymentInputSchema = z.object({ method: paymentMethodSchema });
+export type PaymentInput = z.infer<typeof paymentInputSchema>;
 
 const PICKUP_CODE_RE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$/;
 
@@ -202,6 +229,8 @@ export interface OrderSummary {
   waiter: { id: string; fullName: string } | null;
   total: string;
   paymentStatus: PaymentStatus;
+  paymentMethod: PaymentMethod | null;
+  paidAt: string | null;
   itemCount: number;
   createdAt: string;
 }
@@ -277,6 +306,7 @@ export interface KitchenOrder {
     variantName: string | null;
     quantity: number;
     notes: string | null;
+    status: ItemStatus;
     modifiers: string[];
   }[];
 }
