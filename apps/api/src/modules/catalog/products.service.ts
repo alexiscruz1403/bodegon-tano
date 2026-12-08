@@ -7,6 +7,9 @@ import {
   fromCents,
   fromPriceCents,
 } from '@gastro/shared';
+import { BranchAccessService } from '../../common/branch-access.service';
+import { branchAvailability } from '../../common/branch-availability';
+import { type RequestUser } from '../../common/decorators/current-user.decorator';
 import { money } from '../../common/money';
 import { type Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -79,21 +82,30 @@ export class ProductsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly categories: CategoriesService,
+    private readonly branchAccess: BranchAccessService,
   ) {}
 
-  async list(restaurantId: string, query: ProductQuery): Promise<ProductSummary[]> {
+  /** Con `branchId`, `isAvailable` es la disponibilidad efectiva en esa sucursal. */
+  async list(user: RequestUser, query: ProductQuery): Promise<ProductSummary[]> {
+    if (query.branchId) await this.branchAccess.assert(user, query.branchId);
+    const available = query.branchId
+      ? await branchAvailability(this.prisma, query.branchId)
+      : (_id: string, global: boolean) => global;
     const rows = await this.prisma.product.findMany({
       where: {
-        restaurantId,
+        restaurantId: user.restaurantId,
         isActive: true,
         categoryId: query.categoryId,
-        isAvailable: query.available === undefined ? undefined : query.available === 'true',
         name: query.q ? { contains: query.q, mode: 'insensitive' } : undefined,
       },
       orderBy: [{ category: { sortOrder: 'asc' } }, { sortOrder: 'asc' }, { name: 'asc' }],
       include: productInclude,
     });
-    return rows.map(toSummary);
+    return rows
+      .map((p) => ({ ...toSummary(p), isAvailable: available(p.id, p.isAvailable) }))
+      .filter(
+        (p) => query.available === undefined || p.isAvailable === (query.available === 'true'),
+      );
   }
 
   async get(restaurantId: string, id: string): Promise<Product> {
@@ -176,10 +188,25 @@ export class ProductsService {
     await this.prisma.product.update({ where: { id }, data: { isActive: false } });
   }
 
-  async setAvailability(restaurantId: string, id: string, isAvailable: boolean): Promise<Product> {
-    await this.find(this.prisma, restaurantId, id);
-    await this.prisma.product.update({ where: { id }, data: { isAvailable } });
-    return this.get(restaurantId, id);
+  /** Sin `branchId` cambia la disponibilidad global; con `branchId`, solo la de esa sucursal. */
+  async setAvailability(
+    user: RequestUser,
+    id: string,
+    isAvailable: boolean,
+    branchId?: string,
+  ): Promise<Product> {
+    await this.find(this.prisma, user.restaurantId, id);
+    if (!branchId) {
+      await this.prisma.product.update({ where: { id }, data: { isAvailable } });
+      return this.get(user.restaurantId, id);
+    }
+    await this.branchAccess.assert(user, branchId);
+    await this.prisma.branchProductAvailability.upsert({
+      where: { branchId_productId: { branchId, productId: id } },
+      create: { branchId, productId: id, isAvailable },
+      update: { isAvailable },
+    });
+    return { ...(await this.get(user.restaurantId, id)), isAvailable };
   }
 
   // ── Variantes sueltas ──────────────────────────────────────────────────

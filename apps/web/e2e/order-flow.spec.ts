@@ -102,10 +102,10 @@ test('pedido desde el QR de la mesa llega a la cocina', async ({ browser }) => {
   });
   const { accessToken, user } = (await login.json()) as {
     accessToken: string;
-    user: { branches: { id: string }[] };
+    user: { branches: { id: string; slug: string }[] };
   };
   const headers = { Authorization: `Bearer ${accessToken}` };
-  const branchId = user.branches[0]!.id;
+  const branchId = user.branches.find((b) => b.slug === 'palermo')!.id;
   const areas = (await (
     await api.get(`/api/v1/branches/${branchId}/areas`, { headers })
   ).json()) as { tables: { label: string; qrToken: string }[] }[];

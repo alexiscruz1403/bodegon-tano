@@ -2,12 +2,14 @@
 
 import {
   type CreatedPublicOrder,
+  type ItemStatus,
   type KitchenOrder,
   type OrderDetail,
   type OrderItemInput,
   type OrderListQuery,
   type OrderStatus,
   type OrderSummary,
+  type PaymentMethod,
   type Paginated,
   type PickupBoardScreen,
   type PickupInput,
@@ -112,6 +114,47 @@ export function useKitchenStatus(branchId: string | undefined) {
   });
 }
 
+/** Estado de un ítem en cocina. Si todos quedan listos, el pedido pasa a Listo y sale del tablero. */
+export function useItemStatus(branchId: string | undefined) {
+  const qc = useQueryClient();
+  const key = orderKeys.kitchen(branchId ?? '-');
+  return useMutation({
+    mutationFn: ({ itemId, status }: { orderId: string; itemId: string; status: ItemStatus }) =>
+      api<OrderDetail>(`/kitchen/order-items/${itemId}/status`, {
+        method: 'PATCH',
+        body: { status },
+      }),
+    onMutate: async ({ orderId, itemId, status }) => {
+      await qc.cancelQueries({ queryKey: key });
+      const previous = qc.getQueryData<KitchenOrder[]>(key);
+      qc.setQueryData<KitchenOrder[]>(key, (prev) =>
+        prev?.map((o) =>
+          o.id === orderId
+            ? { ...o, items: o.items.map((i) => (i.id === itemId ? { ...i, status } : i)) }
+            : o,
+        ),
+      );
+      return { previous };
+    },
+    onError: (_e, _v, context) => {
+      if (context?.previous) qc.setQueryData(key, context.previous);
+    },
+    onSuccess: (order) => {
+      qc.setQueryData(orderKeys.detail(order.id), order);
+      qc.setQueryData<KitchenOrder[]>(key, (prev) =>
+        prev
+          ?.filter((o) => o.id !== order.id || order.status !== 'READY')
+          .map((o) =>
+            o.id === order.id && order.status === 'PREPARING'
+              ? { ...o, status: 'PREPARING', preparingAt: order.preparingAt }
+              : o,
+          ),
+      );
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: orderKeys.all }),
+  });
+}
+
 // ── Entrega por número + código ──────────────────────────────────────────
 
 export function useFindPickup(branchId: string | undefined) {
@@ -165,6 +208,12 @@ export function useChangeStatus() {
 export function useCancelOrder() {
   return useOrderMutation(({ id, reason }: { id: string; reason: string }) =>
     api<OrderDetail>(`/orders/${id}/cancel`, { method: 'POST', body: { reason } }),
+  );
+}
+
+export function useRegisterPayment() {
+  return useOrderMutation(({ id, method }: { id: string; method: PaymentMethod }) =>
+    api<OrderDetail>(`/orders/${id}/payment`, { method: 'POST', body: { method } }),
   );
 }
 

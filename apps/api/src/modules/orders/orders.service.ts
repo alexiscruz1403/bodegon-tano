@@ -11,6 +11,7 @@ import {
   businessDate,
   type CreatedPublicOrder,
   canCancelOrder,
+  canChangeItemStatus,
   canChangeStatus,
   canCustomerCancel,
   canEditOrderItems,
@@ -18,6 +19,9 @@ import {
   estimatedPrepMinutes,
   fromCents,
   generatePickupCode,
+  ItemStatus,
+  nextOpeningLabel,
+  nextOrderStatusFromItems,
   ORDER_STATUS_LABEL,
   type OrderDetail,
   type OrderEvent,
@@ -28,6 +32,8 @@ import {
   type OrderSummary,
   OrderType,
   type Paginated,
+  type PaymentMethod,
+  PaymentStatus,
   type PickupInputParsed,
   type PublicOrder,
   type PublicOrderInputParsed,
@@ -37,6 +43,8 @@ import {
   statusTimestampField,
 } from '@gastro/shared';
 import { BranchAccessService } from '../../common/branch-access.service';
+import { branchAvailability } from '../../common/branch-availability';
+import { BranchScheduleService } from '../../common/branch-schedule.service';
 import { type RequestUser } from '../../common/decorators/current-user.decorator';
 import { money } from '../../common/money';
 import { type Prisma } from '../../generated/prisma/client';
@@ -75,7 +83,7 @@ export const summaryInclude = {
 const detailInclude = {
   table: { select: { id: true, label: true } },
   waiter: { select: { id: true, fullName: true } },
-  items: { include: { modifiers: true } },
+  items: { include: { modifiers: true }, orderBy: { position: 'asc' } },
   statusHistory: {
     orderBy: { createdAt: 'asc' },
     include: { changedBy: { select: { id: true, fullName: true } } },
@@ -84,7 +92,10 @@ const detailInclude = {
 
 const publicInclude = {
   table: { select: { label: true } },
-  items: { include: { modifiers: true, product: { select: { prepTimeMinutes: true } } } },
+  items: {
+    include: { modifiers: true, product: { select: { prepTimeMinutes: true } } },
+    orderBy: { position: 'asc' },
+  },
   branch: {
     select: { name: true, slug: true, restaurant: { select: { name: true, slug: true } } },
   },
@@ -118,6 +129,7 @@ export class OrdersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly branchAccess: BranchAccessService,
+    private readonly schedule: BranchScheduleService,
     private readonly events: EventEmitter2,
   ) {}
 
@@ -129,6 +141,17 @@ export class OrdersService {
       include: { restaurant: true },
     });
     if (!branch) throw new NotFoundException('No encontramos este local.');
+
+    // Fuera de horario no se aceptan pedidos de clientes (RF-SCH-03); el personal sí puede cargar.
+    const status = await this.schedule.status(branch.id, branch.restaurant.timezone);
+    if (!status.isOpen) {
+      throw new ConflictException({
+        message: status.nextOpening
+          ? `El local está cerrado. Abre ${nextOpeningLabel(status.nextOpening)}.`
+          : 'El local está cerrado en este momento.',
+        details: { code: 'BRANCH_CLOSED', nextOpening: status.nextOpening },
+      });
+    }
 
     let tableId: string | null = null;
     let source: OrderSource = OrderSource.ONLINE;
@@ -177,7 +200,6 @@ export class OrdersService {
     branchId: string,
     input: StaffOrderInputParsed,
   ): Promise<OrderDetail> {
-    await this.branchAccess.assert(user, branchId);
     const restaurant = await this.prisma.restaurant.findUniqueOrThrow({
       where: { id: user.restaurantId },
       select: { timezone: true },
@@ -232,7 +254,7 @@ export class OrdersService {
           });
         }
       }
-      const priced = await this.price(tx, o.restaurantId, o.items);
+      const priced = await this.price(tx, o.restaurantId, o.branchId, o.items);
       const date = businessDate(new Date(), o.timezone);
       const [counter] = await tx.$queryRaw<{ last_number: number }[]>`
         INSERT INTO order_counters (branch_id, business_date, last_number)
@@ -286,7 +308,13 @@ export class OrdersService {
     });
   }
 
-  private async price(tx: Tx, restaurantId: string, items: OrderItemInputParsed[]) {
+  private async price(
+    tx: Tx,
+    restaurantId: string,
+    branchId: string,
+    items: OrderItemInputParsed[],
+  ) {
+    const available = await branchAvailability(tx, branchId);
     const rows = await tx.product.findMany({
       where: {
         id: { in: [...new Set(items.map((i) => i.productId))] },
@@ -303,7 +331,7 @@ export class OrdersService {
       name: p.name,
       prepTimeMinutes: p.prepTimeMinutes,
       basePrice: money(p.basePrice),
-      isAvailable: p.isAvailable,
+      isAvailable: available(p.id, p.isAvailable),
       variants: p.variants.map((v) => ({
         id: v.id,
         name: v.name,
@@ -335,10 +363,11 @@ export class OrdersService {
 
   private async createItems(tx: Tx, orderId: string, lines: PricedLine[]): Promise<void> {
     // De a uno, para conservar el orden de carga y anidar los adicionales.
-    for (const l of lines) {
+    for (const [position, l] of lines.entries()) {
       await tx.orderItem.create({
         data: {
           orderId,
+          position,
           productId: l.productId,
           variantId: l.variantId,
           productName: l.productName,
@@ -366,12 +395,22 @@ export class OrdersService {
     branchId: string,
     query: OrderListQueryParsed,
   ): Promise<Paginated<OrderSummary>> {
-    await this.branchAccess.assert(user, branchId);
     const where: Prisma.OrderWhereInput = {
       branchId,
       ...(query.status ? { status: { in: query.status } } : {}),
       ...(query.type ? { type: query.type } : {}),
       ...(query.source ? { source: query.source } : {}),
+      ...(query.waiterId ? { waiterId: query.waiterId } : {}),
+      ...(query.tableId ? { tableId: query.tableId } : {}),
+      ...(query.paymentStatus ? { paymentStatus: query.paymentStatus } : {}),
+      ...(query.from || query.to
+        ? {
+            businessDate: {
+              ...(query.from ? { gte: new Date(`${query.from}T00:00:00Z`) } : {}),
+              ...(query.to ? { lte: new Date(`${query.to}T00:00:00Z`) } : {}),
+            },
+          }
+        : {}),
     };
     // Matriz §5.2: el mozo ve los propios; cocina, los de hoy.
     const and: Prisma.OrderWhereInput[] = [];
@@ -439,10 +478,95 @@ export class OrdersService {
       throw new ForbiddenException('Tu rol no puede hacer este cambio de estado.');
     }
     if (to === OrderStatus.CONFIRMED) await this.assertWaiterTable(user, order.tableId);
-    await this.prisma.$transaction((tx) =>
-      this.transition(tx, order.id, order.status, to, { changedById: user.sub, note }),
-    );
+    await this.prisma.$transaction(async (tx) => {
+      await this.transition(tx, order.id, order.status, to, { changedById: user.sub, note });
+      // Terminar el pedido entero da por listos todos sus ítems.
+      if (to === OrderStatus.READY) {
+        await tx.orderItem.updateMany({
+          where: { orderId: order.id },
+          data: { status: ItemStatus.READY },
+        });
+      }
+    });
     this.publish(RealtimeEvent.ORDER_STATUS_CHANGED, order, order.status, to);
+    return this.detail(user, id);
+  }
+
+  /**
+   * Estado por ítem en cocina (RF-KIT-04). Empezar un ítem pone el pedido en preparación y con
+   * todos listos el pedido pasa a listo, con su historial como cualquier transición.
+   */
+  async changeItemStatus(
+    user: RequestUser,
+    itemId: string,
+    status: ItemStatus,
+  ): Promise<OrderDetail> {
+    const item = await this.prisma.orderItem.findFirst({
+      where: { id: itemId, order: { branch: { restaurantId: user.restaurantId } } },
+      select: { orderId: true },
+    });
+    if (!item) throw new NotFoundException('No encontramos este ítem.');
+    const order = await this.findForUpdate(user, item.orderId);
+    if (!canChangeItemStatus(user.role, order.status)) {
+      throw new ConflictException(
+        `Un pedido "${ORDER_STATUS_LABEL[order.status]}" ya no se marca por ítem.`,
+      );
+    }
+
+    const next = await this.prisma.$transaction(async (tx) => {
+      await tx.orderItem.update({ where: { id: itemId }, data: { status } });
+      const items = await tx.orderItem.findMany({
+        where: { orderId: order.id },
+        select: { status: true },
+      });
+      const to = nextOrderStatusFromItems(order.status, items);
+      if (to === OrderStatus.READY && order.status === OrderStatus.CONFIRMED) {
+        // Todo listo sin haber empezado: se registra el paso por preparación.
+        await this.transition(tx, order.id, order.status, OrderStatus.PREPARING, {
+          changedById: user.sub,
+          note: null,
+        });
+        await this.transition(tx, order.id, OrderStatus.PREPARING, to, {
+          changedById: user.sub,
+          note: null,
+        });
+      } else if (to && to !== order.status) {
+        await this.transition(tx, order.id, order.status, to, {
+          changedById: user.sub,
+          note: null,
+        });
+      }
+      return to && to !== order.status ? to : null;
+    });
+
+    if (next) this.publish(RealtimeEvent.ORDER_STATUS_CHANGED, order, order.status, next);
+    else this.publish(RealtimeEvent.ORDER_UPDATED, order, order.status, order.status);
+    return this.detail(user, order.id);
+  }
+
+  /** Registro de cobro manual (RF-ORD-10). */
+  async registerPayment(
+    user: RequestUser,
+    id: string,
+    method: PaymentMethod,
+  ): Promise<OrderDetail> {
+    const order = await this.findForUpdate(user, id);
+    if (order.status === OrderStatus.CANCELLED) {
+      throw new ConflictException('Un pedido cancelado no se cobra.');
+    }
+    // `updatedAt` queda como estaba: la cocina lo usa para detectar ítems modificados.
+    const { count } = await this.prisma.order.updateMany({
+      where: { id, paymentStatus: PaymentStatus.UNPAID },
+      data: {
+        paymentStatus: PaymentStatus.PAID,
+        paymentMethod: method,
+        paidAt: new Date(),
+        updatedAt: order.updatedAt,
+      },
+    });
+    if (count === 0)
+      throw new ConflictException(`El pedido #${order.orderNumber} ya está cobrado.`);
+    this.publish(RealtimeEvent.ORDER_UPDATED, order, order.status, order.status);
     return this.detail(user, id);
   }
 
@@ -484,7 +608,7 @@ export class OrdersService {
     }
     await this.assertWaiterTable(user, order.tableId);
     await this.prisma.$transaction(async (tx) => {
-      const priced = await this.price(tx, user.restaurantId, items);
+      const priced = await this.price(tx, user.restaurantId, order.branchId, items);
       const total = fromCents(priced.subtotalCents);
       const { count } = await tx.order.updateMany({
         where: { id, status: order.status },
@@ -508,6 +632,7 @@ export class OrdersService {
         orderNumber: true,
         trackingToken: true,
         tableId: true,
+        updatedAt: true,
       },
     });
     if (!order) throw new NotFoundException(ORDER_NOT_FOUND);
@@ -593,7 +718,6 @@ export class OrdersService {
   }
 
   private async findTodayByNumber(user: RequestUser, branchId: string, input: PickupInputParsed) {
-    await this.branchAccess.assert(user, branchId);
     const restaurant = await this.prisma.restaurant.findUniqueOrThrow({
       where: { id: user.restaurantId },
       select: { timezone: true },
@@ -730,6 +854,8 @@ export function toSummary(o: SummaryRow | DetailRow): OrderSummary {
     waiter: o.waiter,
     total: money(o.total),
     paymentStatus: o.paymentStatus,
+    paymentMethod: o.paymentMethod,
+    paidAt: iso(o.paidAt),
     itemCount: o.items.reduce((sum, i) => sum + i.quantity, 0),
     createdAt: o.createdAt.toISOString(),
   };

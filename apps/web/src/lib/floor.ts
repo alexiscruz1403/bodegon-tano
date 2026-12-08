@@ -7,6 +7,7 @@ import {
   type DiningTable,
   type LayoutInput,
   type OpenSessionInput,
+  type PaymentMethod,
   type StaffRef,
   type TableSessionDetail,
   type TableStatusInput,
@@ -128,8 +129,12 @@ export function useOpenSession() {
 }
 
 export function useCloseSession() {
-  return useFloorMutation((tableId: string) =>
-    api<void>(`/tables/${tableId}/sessions/current/close`, { method: 'POST' }),
+  return useFloorMutation(
+    ({ tableId, paymentMethod }: { tableId: string; paymentMethod?: PaymentMethod }) =>
+      api<void>(`/tables/${tableId}/sessions/current/close`, {
+        method: 'POST',
+        body: paymentMethod ? { paymentMethod } : {},
+      }),
   );
 }
 

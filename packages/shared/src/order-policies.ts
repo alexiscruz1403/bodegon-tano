@@ -1,4 +1,4 @@
-import { OrderStatus, Role } from './enums';
+import { ItemStatus, OrderStatus, PaymentStatus, Role } from './enums';
 import { canTransition } from './order-status';
 
 /**
@@ -52,4 +52,40 @@ export function canCustomerCancel(status: OrderStatus): boolean {
 /** Próximos estados que `role` puede aplicar, en el orden del flujo. */
 export function nextStatusesFor(role: Role, from: OrderStatus): OrderStatus[] {
   return Object.values(OrderStatus).filter((to) => canChangeStatus(role, from, to));
+}
+
+/** Registrar cobro: caja o admin, sobre un pedido no cancelado y todavía sin cobrar (RF-ORD-10). */
+export function canRegisterPayment(
+  role: Role,
+  order: { status: OrderStatus; paymentStatus: PaymentStatus },
+): boolean {
+  return (
+    (role === Role.ADMIN || role === Role.CASHIER) &&
+    order.status !== OrderStatus.CANCELLED &&
+    order.paymentStatus === PaymentStatus.UNPAID
+  );
+}
+
+/** Estado por ítem: solo con el pedido en cocina. */
+export function canChangeItemStatus(role: Role, orderStatus: OrderStatus): boolean {
+  return (
+    KITCHEN_ROLES.includes(role) &&
+    (orderStatus === OrderStatus.CONFIRMED || orderStatus === OrderStatus.PREPARING)
+  );
+}
+
+/**
+ * Estado al que pasa el pedido después de tocar un ítem: todos listos → READY; alguno empezado con
+ * el pedido confirmado → PREPARING. `null` = no cambia.
+ */
+export function nextOrderStatusFromItems(
+  orderStatus: OrderStatus,
+  items: readonly { status: ItemStatus }[],
+): typeof OrderStatus.PREPARING | typeof OrderStatus.READY | null {
+  if (items.length === 0) return null;
+  if (items.every((i) => i.status === ItemStatus.READY)) return OrderStatus.READY;
+  if (orderStatus === OrderStatus.CONFIRMED && items.some((i) => i.status !== ItemStatus.PENDING)) {
+    return OrderStatus.PREPARING;
+  }
+  return null;
 }

@@ -13,7 +13,7 @@ import {
   useProductAvailability,
   useProducts,
 } from '@/lib/catalog';
-import { useSession } from '@/lib/session';
+import { useCurrentBranch } from '@/lib/branch';
 
 const norm = (s: string) =>
   s
@@ -23,9 +23,9 @@ const norm = (s: string) =>
 
 /** Solo interruptores: caja y cocina marcan lo que se acabó. Precios y textos son del admin. */
 export function Availability() {
-  const { data: user } = useSession();
+  const branch = useCurrentBranch();
   const categories = useCategories();
-  const products = useProducts();
+  const products = useProducts(branch?.id);
   const groups = useModifierGroups();
   const productToggle = useProductAvailability();
   const optionToggle = useOptionAvailability();
@@ -48,8 +48,7 @@ export function Availability() {
       <header className="mb-4">
         <h1 className="text-3xl tracking-tight">Disponibilidad</h1>
         <p className="text-sm text-mute">
-          Un toque y se refleja en la carta pública.{' '}
-          {user?.branches[0] && `Sucursal ${user.branches[0].name}.`}
+          Un toque y se refleja en la carta pública. {branch && `Sucursal ${branch.name}.`}
         </p>
       </header>
       <label className="relative mb-2 block max-w-[300px]">
@@ -85,7 +84,7 @@ export function Availability() {
                 aria-label={`Disponible: ${p.name}`}
                 onCheckedChange={(isAvailable) =>
                   productToggle.mutate(
-                    { id: p.id, isAvailable },
+                    { id: p.id, isAvailable, branchId: branch?.id },
                     {
                       onSuccess: () =>
                         toast.success(`${p.name}: ${isAvailable ? 'disponible' : 'no disponible'}`),
@@ -138,7 +137,7 @@ export function Availability() {
         </>
       )}
       <p className="mt-4 text-xs text-mute">
-        La disponibilidad es para todo el restaurante. Por sucursal llega más adelante.
+        Los productos se marcan solo en esta sucursal. Los adicionales valen para todas.
       </p>
     </section>
   );

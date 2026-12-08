@@ -9,8 +9,9 @@ import {
 import { E2E } from '../playwright.config';
 
 /**
- * Salón en vivo (Etapa 4): el mozo abre una mesa suya, carga un pedido, la cocina lo termina y el
- * mozo lo ve listo sin recargar, lo entrega y cierra la mesa. Y el editor del plano guarda.
+ * Salón en vivo: el mozo abre una mesa suya, carga un pedido, la cocina lo termina ítem por ítem y
+ * el mozo lo ve listo sin recargar, lo entrega y cierra la mesa (sin cobrar: cobra la caja). La
+ * caja cierra otra mesa registrando el cobro. Y el editor del plano guarda.
  */
 
 const PASSWORD = process.env.SEED_DEMO_PASSWORD ?? 'demo-almacen-2026';
@@ -37,12 +38,12 @@ async function adminApi() {
   });
   const { accessToken, user } = (await login.json()) as {
     accessToken: string;
-    user: { branches: { id: string }[] };
+    user: { branches: { id: string; slug: string }[] };
   };
   return {
     api,
     headers: { Authorization: `Bearer ${accessToken}` },
-    branchId: user.branches[0]!.id,
+    branchId: user.branches.find((b) => b.slug === 'palermo')!.id,
   };
 }
 
@@ -81,11 +82,13 @@ test('mozo: abre su mesa, pide, ve el pedido listo en vivo, entrega y cierra', a
   await waiter.waitForURL(/\/salon\/mesa\/[^/]+$/);
   await expect(waiter.getByRole('list', { name: 'Pedidos de la mesa' })).toContainText(`#${n}`);
 
-  // Cocina: el ticket llega con la mesa y se termina.
+  // Cocina: el ticket llega con la mesa y se termina tocando el ítem (pendiente, preparando, listo).
   const ticket = cook.getByRole('article', { name: `Pedido ${n}` });
   await expect(ticket).toContainText(`Mesa ${TABLE}`);
-  await ticket.getByRole('button', { name: /Empezar/ }).click();
-  await ticket.getByRole('button', { name: /Listo/ }).click();
+  await ticket.getByRole('button', { name: `1 ${PRODUCT}: Pendiente` }).click();
+  await expect(ticket).toContainText('en preparación');
+  await ticket.getByRole('button', { name: `1 ${PRODUCT}: En preparación` }).click();
+  await expect(ticket).toBeHidden();
 
   // Mozo: en el plano aparece "listo para llevar" sin recargar.
   await waiter.getByRole('link', { name: 'Volver al salón' }).click();
@@ -100,8 +103,60 @@ test('mozo: abre su mesa, pide, ve el pedido listo en vivo, entrega y cierra', a
   await waiter.getByRole('button', { name: 'Marcar entregado' }).click();
   await expect(waiter.getByText(`Pedido #${n} entregado`)).toBeVisible();
   await waiter.getByRole('button', { name: 'Cerrar mesa' }).click();
-  await waiter.getByRole('alertdialog').getByRole('button', { name: 'Cerrar mesa' }).click();
+  const close = waiter.getByRole('alertdialog');
+  // El mozo no registra cobros: ve lo pendiente, pero cierra sin cobrar.
+  await expect(close).toContainText('Sin cobrar');
+  await expect(close.getByLabel('Registrar cobro ahora')).toHaveCount(0);
+  await close.getByRole('button', { name: 'Cerrar mesa' }).click();
   await expect(tile(waiter, TABLE)).toHaveAccessibleName(/libre/);
+});
+
+test('caja: cierra una mesa registrando el cobro', async ({ browser }) => {
+  const CASH_TABLE = '5';
+  const { api, headers, branchId } = await adminApi();
+  const table = (await areas(api, branchId, headers))
+    .flatMap((a) => a.tables)
+    .find((t) => t.label === CASH_TABLE)!;
+  const menu = (await (await api.get(`/api/v1/branches/${branchId}/menu`, { headers })).json()) as {
+    categories: { products: { id: string; name: string }[] }[];
+  };
+  const product = menu.categories.flatMap((c) => c.products).find((p) => p.name === PRODUCT)!;
+
+  // Mesa abierta con un pedido entregado y sin cobrar.
+  expect(
+    (await api.post(`/api/v1/tables/${table.id}/sessions`, { headers, data: { guests: 2 } })).ok(),
+  ).toBe(true);
+  const order = (await (
+    await api.post(`/api/v1/branches/${branchId}/orders`, {
+      headers,
+      data: {
+        type: 'DINE_IN',
+        tableId: table.id,
+        items: [{ productId: product.id, quantity: 2, modifierOptionIds: [] }],
+      },
+    })
+  ).json()) as { id: string };
+  for (const status of ['PREPARING', 'READY', 'DELIVERED']) {
+    const res = await api.patch(`/api/v1/orders/${order.id}/status`, { headers, data: { status } });
+    expect(res.ok()).toBe(true);
+  }
+
+  const cashier = await staff(browser, 'caja@almacentano.demo', '/salon');
+  await tile(cashier, CASH_TABLE).click();
+  await cashier.getByRole('button', { name: 'Cerrar mesa' }).click();
+  const close = cashier.getByRole('alertdialog');
+  await expect(close).toContainText('Sin cobrar');
+  await expect(close.getByLabel('Registrar cobro ahora')).toBeChecked();
+  await close.getByText('Tarjeta').click();
+  await close.getByRole('button', { name: 'Cobrar y cerrar' }).click();
+  await expect(tile(cashier, CASH_TABLE)).toHaveAccessibleName(/libre/);
+
+  const paid = (await (await api.get(`/api/v1/orders/${order.id}`, { headers })).json()) as {
+    paymentStatus: string;
+    paymentMethod: string;
+  };
+  expect(paid).toMatchObject({ paymentStatus: 'PAID', paymentMethod: 'CARD' });
+  await api.dispose();
 });
 
 test('editor del plano: mover una mesa con el teclado y guardar', async ({ browser }) => {

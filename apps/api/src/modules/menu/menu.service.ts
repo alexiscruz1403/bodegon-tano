@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { type PublicMenu, type QrResolution } from '@gastro/shared';
-import { BranchAccessService } from '../../common/branch-access.service';
-import { type RequestUser } from '../../common/decorators/current-user.decorator';
+import { branchAvailability } from '../../common/branch-availability';
+import { BranchScheduleService } from '../../common/branch-schedule.service';
 import { money } from '../../common/money';
 import { type Branch, type Restaurant } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -11,7 +11,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 export class MenuService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly branchAccess: BranchAccessService,
+    private readonly schedule: BranchScheduleService,
   ) {}
 
   async menu(restaurantSlug: string, branchSlug: string): Promise<PublicMenu> {
@@ -24,8 +24,7 @@ export class MenuService {
   }
 
   /** La misma carta para el personal (mostrador, modificar pedidos): incluye lo no disponible. */
-  async staffMenu(user: RequestUser, branchId: string): Promise<PublicMenu> {
-    await this.branchAccess.assert(user, branchId);
+  async staffMenu(branchId: string): Promise<PublicMenu> {
     const branch = await this.prisma.branch.findUniqueOrThrow({
       where: { id: branchId },
       include: { restaurant: true },
@@ -39,32 +38,11 @@ export class MenuService {
   ): Promise<PublicMenu> {
     const { restaurant } = branch;
 
-    const categories = await this.prisma.category.findMany({
-      where: { restaurantId: restaurant.id, isActive: true },
-      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-      include: {
-        products: {
-          where: { isActive: true, ...(hide ? { isAvailable: true } : {}) },
-          orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-          include: {
-            variants: { where: { isActive: true }, orderBy: { sortOrder: 'asc' } },
-            modifierGroups: {
-              orderBy: { sortOrder: 'asc' },
-              include: {
-                group: {
-                  include: {
-                    options: {
-                      where: hide ? { isAvailable: true } : {},
-                      orderBy: { sortOrder: 'asc' },
-                    },
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
-    });
+    const [categories, available, status] = await Promise.all([
+      this.categories(restaurant.id, hide),
+      branchAvailability(this.prisma, branch.id),
+      this.schedule.status(branch.id, restaurant.timezone),
+    ]);
 
     return {
       restaurant: {
@@ -73,15 +51,22 @@ export class MenuService {
         logoUrl: restaurant.logoUrl,
         currency: restaurant.currency,
       },
-      // Los horarios llegan en la etapa 5: hasta entonces la sucursal figura abierta.
       branch: {
         id: branch.id,
         name: branch.name,
         slug: branch.slug,
         address: branch.address,
-        isOpen: true,
+        isOpen: status.isOpen,
+        nextOpening: status.nextOpening,
+        acceptsTakeaway: branch.acceptsTakeaway && branch.acceptsOnline,
       },
       categories: categories
+        .map((c) => ({
+          ...c,
+          products: c.products
+            .map((p) => ({ ...p, isAvailable: available(p.id, p.isAvailable) }))
+            .filter((p) => !hide || p.isAvailable),
+        }))
         .filter((c) => c.products.length > 0)
         .map((c) => ({
           id: c.id,
@@ -116,6 +101,36 @@ export class MenuService {
           })),
         })),
     };
+  }
+
+  /** La disponibilidad del producto se resuelve por sucursal después, no en la consulta. */
+  private categories(restaurantId: string, hide: boolean) {
+    return this.prisma.category.findMany({
+      where: { restaurantId, isActive: true },
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      include: {
+        products: {
+          where: { isActive: true },
+          orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+          include: {
+            variants: { where: { isActive: true }, orderBy: { sortOrder: 'asc' } },
+            modifierGroups: {
+              orderBy: { sortOrder: 'asc' },
+              include: {
+                group: {
+                  include: {
+                    options: {
+                      where: hide ? { isAvailable: true } : {},
+                      orderBy: { sortOrder: 'asc' },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
   }
 
   async resolveQr(qrToken: string): Promise<QrResolution> {

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { TableShape, type TableStatus, tableShapeSchema } from './enums';
+import { TableShape, type TableStatus, paymentMethodSchema, tableShapeSchema } from './enums';
 import { type OrderSummary } from './orders';
 
 /** Salones, mesas, plano y sesiones de mesa (SPEC §2.5, §6.4, §9.4). */
@@ -124,6 +124,14 @@ export const transferInputSchema = z.object({
 });
 export type TransferInput = z.infer<typeof transferInputSchema>;
 
+/** Cerrar mesa; con `paymentMethod` cobra en el acto lo que falte (solo caja/admin). */
+// Sin body (cierre simple) llega `undefined`: se trata como objeto vacío.
+export const closeSessionSchema = z.preprocess(
+  (v) => v ?? {},
+  z.object({ paymentMethod: paymentMethodSchema.optional() }),
+);
+export type CloseSessionInput = z.infer<typeof closeSessionSchema>;
+
 /* ---------- Vistas ---------- */
 
 export interface StaffRef {
@@ -178,6 +186,8 @@ export interface TableSessionDetail {
   orders: OrderSummary[];
   /** Suma de los pedidos no cancelados. */
   total: string;
+  /** Parte del total que falta cobrar. */
+  unpaidTotal: string;
 }
 
 /** Ruta pública que abre la carta asociada a una mesa. */

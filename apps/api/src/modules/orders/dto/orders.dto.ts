@@ -1,4 +1,6 @@
 import {
+  itemStatusInputSchema,
+  paymentInputSchema,
   cancelOrderSchema,
   kitchenStatusSchema,
   orderItemsUpdateSchema,
@@ -18,3 +20,5 @@ export class CancelOrderDto extends createZodDto(cancelOrderSchema) {}
 export class OrderListQueryDto extends createZodDto(orderListQuerySchema) {}
 export class PickupDto extends createZodDto(pickupInputSchema) {}
 export class KitchenStatusDto extends createZodDto(kitchenStatusSchema) {}
+export class ItemStatusDto extends createZodDto(itemStatusInputSchema) {}
+export class PaymentDto extends createZodDto(paymentInputSchema) {}

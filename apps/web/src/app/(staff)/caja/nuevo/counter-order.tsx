@@ -20,6 +20,7 @@ import { ApiRequestError } from '@/lib/api-client';
 import { useAreas } from '@/lib/floor';
 import { formatCents } from '@/lib/format';
 import { useCreateStaffOrder, useStaffMenu } from '@/lib/orders';
+import { useCurrentBranch } from '@/lib/branch';
 import { useSession } from '@/lib/session';
 import { cn } from '@/lib/utils';
 import { cartTotals } from '@/stores/cart-store';
@@ -37,7 +38,7 @@ export function CounterOrder({
   backHref?: string;
 } = {}) {
   const { data: user } = useSession();
-  const branchId = user?.branches[0]?.id;
+  const branchId = useCurrentBranch()?.id;
   const menu = useStaffMenu(branchId);
   const areas = useAreas(branchId);
   const create = useCreateStaffOrder(branchId);

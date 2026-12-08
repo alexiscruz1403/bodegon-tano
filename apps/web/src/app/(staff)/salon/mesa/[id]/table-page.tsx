@@ -9,13 +9,14 @@ import { LiveIndicator } from '@/components/ui/live-indicator';
 import { ErrorBanner, Loading } from '@/components/ui/states';
 import { useAreas } from '@/lib/floor';
 import { useNow } from '@/lib/use-now';
+import { useCurrentBranch } from '@/lib/branch';
 import { useSession } from '@/lib/session';
 
 /** Mesa en el celular del mozo: el mismo panel del plano, a pantalla completa. */
 export function TablePage({ id }: { id: string }) {
   const { data: user } = useSession();
   const router = useRouter();
-  const branch = user?.branches[0];
+  const branch = useCurrentBranch();
   const areas = useAreas(branch?.id, { live: true });
   const now = useNow(30_000);
 

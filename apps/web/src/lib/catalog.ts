@@ -37,10 +37,11 @@ export function useCategories() {
   });
 }
 
-export function useProducts() {
+/** Con `branchId`, `isAvailable` es el efectivo en esa sucursal. */
+export function useProducts(branchId?: string) {
   return useQuery({
-    queryKey: catalogKeys.products(),
-    queryFn: () => api<ProductSummary[]>('/products'),
+    queryKey: [...catalogKeys.products(), branchId ?? 'global'],
+    queryFn: () => api<ProductSummary[]>(branchId ? `/products?branchId=${branchId}` : '/products'),
   });
 }
 
@@ -139,18 +140,19 @@ export function useDeleteProduct() {
 export function useProductAvailability() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, isAvailable }: AvailabilityInput & { id: string }) =>
-      api<Product>(`/products/${id}/availability`, { method: 'PATCH', body: { isAvailable } }),
-    onMutate: async ({ id, isAvailable }) => {
-      await qc.cancelQueries({ queryKey: catalogKeys.products() });
-      const previous = qc.getQueryData<ProductSummary[]>(catalogKeys.products());
-      qc.setQueryData<ProductSummary[]>(catalogKeys.products(), (list) =>
+    mutationFn: ({ id, ...body }: AvailabilityInput & { id: string }) =>
+      api<Product>(`/products/${id}/availability`, { method: 'PATCH', body }),
+    onMutate: async ({ id, isAvailable, branchId }) => {
+      const key = [...catalogKeys.products(), branchId ?? 'global'];
+      await qc.cancelQueries({ queryKey: key });
+      const previous = qc.getQueryData<ProductSummary[]>(key);
+      qc.setQueryData<ProductSummary[]>(key, (list) =>
         list?.map((p) => (p.id === id ? { ...p, isAvailable } : p)),
       );
-      return { previous };
+      return { previous, key };
     },
     onError: (_e, _v, context) => {
-      if (context?.previous) qc.setQueryData(catalogKeys.products(), context.previous);
+      if (context?.previous) qc.setQueryData(context.key, context.previous);
     },
     onSettled: () => qc.invalidateQueries({ queryKey: catalogKeys.all }),
   });

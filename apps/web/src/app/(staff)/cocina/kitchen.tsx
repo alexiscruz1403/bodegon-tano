@@ -14,9 +14,9 @@ import {
 import { toast } from 'sonner';
 import { KitchenTicket } from '@/components/kitchen/kitchen-ticket';
 import { errorMessage } from '@/components/ui/states';
-import { useKitchenOrders, useKitchenStatus } from '@/lib/orders';
+import { useItemStatus, useKitchenOrders, useKitchenStatus } from '@/lib/orders';
 import { useRealtimeStatus } from '@/lib/realtime';
-import { useSession } from '@/lib/session';
+import { useCurrentBranch } from '@/lib/branch';
 import { playChime, unlockSound } from '@/lib/sound';
 import { cn } from '@/lib/utils';
 
@@ -34,10 +34,10 @@ const OFFLINE_GRACE_MS = 3_000;
 
 /** Pantalla de cocina (RF-KIT-01..06): tablet, manos ocupadas, botones grandes. */
 export function Kitchen() {
-  const { data: user } = useSession();
-  const branch = user?.branches[0];
+  const branch = useCurrentBranch();
   const query = useKitchenOrders(branch?.id);
   const change = useKitchenStatus(branch?.id);
+  const itemStatus = useItemStatus(branch?.id);
   const realtime = useRealtimeStatus('staff');
   const [filter, setFilter] = useState<Filter>('all');
   const [sound, setSound] = useSound();
@@ -195,6 +195,12 @@ export function Kitchen() {
                 shortcut={i < 9 ? i + 1 : null}
                 pending={change.isPending && change.variables?.id === o.id}
                 onAction={() => act(o)}
+                onItem={(itemId, status) =>
+                  itemStatus.mutate(
+                    { orderId: o.id, itemId, status },
+                    { onError: (e) => toast.error(errorMessage(e)) },
+                  )
+                }
               />
             ))}
           </div>

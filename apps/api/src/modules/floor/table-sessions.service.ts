@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -9,6 +10,8 @@ import {
   type FloorEvent,
   type OpenSessionInput,
   OrderStatus,
+  type PaymentMethod,
+  PaymentStatus,
   RealtimeEvent,
   Role,
   TableStatus,
@@ -73,8 +76,14 @@ export class TableSessionsService {
     return this.detail(session.id);
   }
 
-  /** Cierra la mesa si todos sus pedidos se entregaron o cancelaron. */
-  async close(user: RequestUser, tableId: string): Promise<void> {
+  /**
+   * Cierra la mesa si todos sus pedidos se entregaron o cancelaron. Con `paymentMethod` cobra en el
+   * acto lo que falte (registrar cobro es de caja y administración).
+   */
+  async close(user: RequestUser, tableId: string, paymentMethod?: PaymentMethod): Promise<void> {
+    if (paymentMethod && user.role !== Role.ADMIN && user.role !== Role.CASHIER) {
+      throw new ForbiddenException('Registrar el cobro es de caja o administración.');
+    }
     const branchId = await this.branchOf(user, tableId);
     const sessionId = await this.prisma.$transaction(async (tx) => {
       const table = await lockTable(tx, tableId);
@@ -91,6 +100,16 @@ export class TableSessionsService {
         throw new ConflictException({
           message: `Falta entregar ${blockers.length === 1 ? 'el pedido' : 'los pedidos'} ${list}.`,
           details: blockers,
+        });
+      }
+      if (paymentMethod) {
+        await tx.order.updateMany({
+          where: {
+            tableSessionId: table.sessionId,
+            status: { not: OrderStatus.CANCELLED },
+            paymentStatus: PaymentStatus.UNPAID,
+          },
+          data: { paymentStatus: PaymentStatus.PAID, paymentMethod, paidAt: new Date() },
         });
       }
       await tx.tableSession.update({
@@ -199,9 +218,11 @@ export class TableSessionsService {
         orders: { include: summaryInclude, orderBy: { createdAt: 'asc' } },
       },
     });
-    const totalCents = s.orders
-      .filter((o) => o.status !== OrderStatus.CANCELLED)
-      .reduce((sum, o) => sum + toCents(money(o.total)), 0);
+    const billable = s.orders.filter((o) => o.status !== OrderStatus.CANCELLED);
+    const sum = (orders: typeof billable) =>
+      orders.reduce((acc, o) => acc + toCents(money(o.total)), 0);
+    const totalCents = sum(billable);
+    const unpaidCents = sum(billable.filter((o) => o.paymentStatus === PaymentStatus.UNPAID));
     return {
       id: s.id,
       table: s.table,
@@ -210,6 +231,7 @@ export class TableSessionsService {
       openedAt: s.openedAt.toISOString(),
       orders: s.orders.map(toSummary),
       total: fromCents(totalCents),
+      unpaidTotal: fromCents(unpaidCents),
     };
   }
 

@@ -1,5 +1,6 @@
 import {
   areaInputSchema,
+  closeSessionSchema,
   areaUpdateSchema,
   layoutInputSchema,
   openSessionSchema,
@@ -22,3 +23,4 @@ export class TableWaiterDto extends createZodDto(tableWaiterInputSchema) {}
 export class OpenSessionDto extends createZodDto(openSessionSchema) {}
 export class TransferDto extends createZodDto(transferInputSchema) {}
 export class QrFormatDto extends createZodDto(qrFormatSchema) {}
+export class CloseSessionDto extends createZodDto(closeSessionSchema) {}

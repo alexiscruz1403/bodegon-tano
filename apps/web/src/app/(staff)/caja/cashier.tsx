@@ -20,6 +20,7 @@ import { EmptyState, ErrorBanner, Loading } from '@/components/ui/states';
 import { formatAgo, formatMoney } from '@/lib/format';
 import { useBranchOrders, useOrder } from '@/lib/orders';
 import { LiveIndicator } from '@/components/ui/live-indicator';
+import { useCurrentBranch } from '@/lib/branch';
 import { useSession } from '@/lib/session';
 import { useMediaQuery } from '@/lib/use-media-query';
 import { cn } from '@/lib/utils';
@@ -36,7 +37,7 @@ const ACTIVE_QUERY = { status: ACTIVE_ORDER_STATUSES.join(','), limit: 100 };
 /** Caja: pedidos abiertos de la sucursal, con detalle y acciones (RF-ORD-02/06/07). */
 export function Cashier() {
   const { data: user } = useSession();
-  const branch = user?.branches[0];
+  const branch = useCurrentBranch();
   const router = useRouter();
   const params = useSearchParams();
   const selectedId = params.get('pedido');

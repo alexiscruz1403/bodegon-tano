@@ -17,14 +17,13 @@ import { EmptyState, ErrorBanner, Loading, errorMessage } from '@/components/ui/
 import { Switch } from '@/components/ui/switch';
 import { useAreas, useCreateArea, useUpdateArea } from '@/lib/floor';
 import { plural } from '@/lib/format';
-import { useSession } from '@/lib/session';
+import { useCurrentBranch } from '@/lib/branch';
 
 type Editing = { area?: DiningArea };
 
 /** Salones de la sucursal con mesas, capacidad y estado (DESIGN §12.7). */
 export function AreasList() {
-  const { data: user } = useSession();
-  const branch = user?.branches[0];
+  const branch = useCurrentBranch();
   const areas = useAreas(branch?.id, { includeInactive: true });
   const [editing, setEditing] = useState<Editing | null>(null);
 

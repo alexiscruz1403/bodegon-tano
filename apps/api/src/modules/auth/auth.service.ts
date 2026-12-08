@@ -166,7 +166,8 @@ export class AuthService {
           ? { restaurantId: user.restaurantId, isActive: true }
           : { isActive: true, users: { some: { userId: user.id } } },
       select: { id: true, name: true, slug: true },
-      orderBy: { name: 'asc' },
+      // La primera es la sucursal por defecto en la web: la más antigua (la casa central).
+      orderBy: [{ createdAt: 'asc' }, { name: 'asc' }],
     });
     return {
       id: user.id,

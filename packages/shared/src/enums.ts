@@ -80,3 +80,27 @@ export const PaymentMethod = {
   OTHER: 'OTHER',
 } as const;
 export type PaymentMethod = (typeof PaymentMethod)[keyof typeof PaymentMethod];
+
+export const ITEM_STATUSES = Object.values(ItemStatus) as [ItemStatus, ...ItemStatus[]];
+export const itemStatusSchema = z.enum(ITEM_STATUSES);
+export const ITEM_STATUS_LABEL: Record<ItemStatus, string> = {
+  PENDING: 'Pendiente',
+  PREPARING: 'En preparación',
+  READY: 'Listo',
+};
+
+export const PAYMENT_STATUSES = Object.values(PaymentStatus) as [PaymentStatus, ...PaymentStatus[]];
+export const paymentStatusSchema = z.enum(PAYMENT_STATUSES);
+export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = {
+  UNPAID: 'Sin cobrar',
+  PAID: 'Cobrado',
+};
+
+export const PAYMENT_METHODS = Object.values(PaymentMethod) as [PaymentMethod, ...PaymentMethod[]];
+export const paymentMethodSchema = z.enum(PAYMENT_METHODS, { error: 'Elegí cómo pagó.' });
+export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
+  CASH: 'Efectivo',
+  CARD: 'Tarjeta',
+  TRANSFER: 'Transferencia',
+  OTHER: 'Otro',
+};
