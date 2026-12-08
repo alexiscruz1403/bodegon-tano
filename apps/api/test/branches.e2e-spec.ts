@@ -258,4 +258,32 @@ describe('sucursales, horarios y disponibilidad (e2e)', () => {
       .send({ isAvailable: true, branchId: s.branchId })
       .expect(200);
   });
+
+  it('cambiar la disponibilidad general la aplica a todas las sucursales', async () => {
+    await ctx.http
+      .patch(api(`/products/${productId}/availability`))
+      .set(s.as.ADMIN)
+      .send({ isAvailable: true, branchId: norteId })
+      .expect(200);
+    await ctx.http
+      .patch(api(`/products/${productId}/availability`))
+      .set(s.as.ADMIN)
+      .send({ isAvailable: false })
+      .expect(200);
+
+    for (const branchId of [s.branchId, norteId]) {
+      const res = await ctx.http
+        .get(api(`/products?branchId=${branchId}`))
+        .set(s.as.ADMIN)
+        .expect(200);
+      expect(res.body[0].isAvailable).toBe(false);
+    }
+    expect(await ctx.prisma.branchProductAvailability.count({ where: { productId } })).toBe(0);
+
+    await ctx.http
+      .patch(api(`/products/${productId}/availability`))
+      .set(s.as.ADMIN)
+      .send({ isAvailable: true })
+      .expect(200);
+  });
 });

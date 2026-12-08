@@ -487,8 +487,8 @@ function Form({
             )}
           />
           <p className="-mt-2 text-xs text-mute">
-            Apagalo cuando se acabe. Según la configuración, en la carta se ve deshabilitado u
-            oculto.
+            Aplica a todas las sucursales y reemplaza lo marcado en cada una. Para una sola, usá
+            Disponibilidad. Según la configuración, en la carta se ve deshabilitado u oculto.
           </p>
         </div>
 
