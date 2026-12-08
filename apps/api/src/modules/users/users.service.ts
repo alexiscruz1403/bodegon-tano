@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  type CreatedUser,
   type PasswordResetResult,
   Role,
   type UserCreateInput,
@@ -78,8 +79,10 @@ export class UsersService {
     return toView(await this.find(user, id));
   }
 
-  async create(user: RequestUser, input: UserCreateInput): Promise<UserView> {
+  /** Genera una contraseña temporal que se devuelve una sola vez. */
+  async create(user: RequestUser, input: UserCreateInput): Promise<CreatedUser> {
     const branchIds = await this.checkBranches(user, input.branchIds);
+    const password = temporaryPassword();
     try {
       const created = await this.prisma.user.create({
         data: {
@@ -87,12 +90,12 @@ export class UsersService {
           email: input.email,
           fullName: input.fullName,
           role: input.role,
-          passwordHash: await argon2.hash(input.password),
+          passwordHash: await argon2.hash(password),
           branches: { create: branchIds.map((branchId) => ({ branchId })) },
         },
         include,
       });
-      return toView(created);
+      return { user: toView(created), temporaryPassword: password };
     } catch (error) {
       if (isUniqueViolation(error)) throw new ConflictException(EMAIL_TAKEN);
       throw error;
@@ -119,11 +122,15 @@ export class UsersService {
             data: branchIds.map((branchId) => ({ userId: id, branchId })),
           });
         }
-        // Desactivar corta la sesión: el refresh token deja de servir.
+        // Desactivar corta la sesión (el refresh token deja de servir) y libera sus mesas.
         if (input.isActive === false) {
           await tx.refreshToken.updateMany({
             where: { userId: id, revokedAt: null },
             data: { revokedAt: new Date() },
+          });
+          await tx.table.updateMany({
+            where: { assignedWaiterId: id },
+            data: { assignedWaiterId: null },
           });
         }
         return tx.user.update({

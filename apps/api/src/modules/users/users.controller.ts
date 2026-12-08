@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import {
+  type CreatedUser,
   type PasswordResetResult,
   Role,
   type UserView,
@@ -42,7 +43,7 @@ export class UsersController {
   }
 
   @Post()
-  create(@CurrentUser() user: RequestUser, @Body() dto: UserCreateDto): Promise<UserView> {
+  create(@CurrentUser() user: RequestUser, @Body() dto: UserCreateDto): Promise<CreatedUser> {
     return this.users.create(user, dto);
   }
 

@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { PASSWORD_MIN_LENGTH } from './auth';
 import { type Role, roleSchema } from './enums';
 
 /** ABM de usuarios del personal (SPEC §2.3, §9.3). */
@@ -12,12 +11,8 @@ const userFields = z.object({
   isActive: z.boolean(),
 });
 
-export const userCreateSchema = userFields.omit({ isActive: true }).extend({
-  password: z
-    .string()
-    .min(PASSWORD_MIN_LENGTH, `Al menos ${PASSWORD_MIN_LENGTH} caracteres.`)
-    .max(128, 'Como máximo 128 caracteres.'),
-});
+/** La contraseña no se elige: se genera una temporal que se muestra una sola vez. */
+export const userCreateSchema = userFields.omit({ isActive: true });
 export type UserCreateInput = z.input<typeof userCreateSchema>;
 
 export const userUpdateSchema = userFields.partial();
@@ -44,3 +39,14 @@ export interface PasswordResetResult {
   /** Contraseña temporal: se muestra una sola vez. */
   temporaryPassword: string;
 }
+
+export interface CreatedUser extends PasswordResetResult {
+  user: UserView;
+}
+
+export const ROLE_DESCRIPTION: Record<Role, string> = {
+  WAITER: 'Salón, mesas y pedidos de sus mesas',
+  CASHIER: 'Confirma, cobra, entrega y disponibilidad',
+  COOK: 'Tickets de cocina y disponibilidad',
+  ADMIN: 'Todo, incluida la configuración',
+};

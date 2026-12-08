@@ -44,11 +44,11 @@ describe('usuarios (e2e)', () => {
         email: `Nuevo@${SLUG}.test`,
         fullName: 'Nuevo Mozo',
         role: 'WAITER',
-        password: 'una-clave-larga',
         branchIds: [s.branchId, otherBranchId],
       })
       .expect(201);
-    const user = created.body as UserView;
+    const user = created.body.user as UserView;
+    expect(created.body.temporaryPassword).toMatch(/^[a-z2-9]{4}-[a-z2-9]{4}-[a-z2-9]{4}$/);
     expect(user).toMatchObject({ email: `nuevo@${SLUG}.test`, role: 'WAITER', isActive: true });
     expect(user.branches.map((b) => b.name)).toEqual(['Centro', 'Sur']);
 
@@ -59,7 +59,6 @@ describe('usuarios (e2e)', () => {
         email: `nuevo@${SLUG}.test`,
         fullName: 'Duplicado',
         role: 'COOK',
-        password: 'una-clave-larga',
         branchIds: [s.branchId],
       })
       .expect(409);
@@ -123,7 +122,6 @@ describe('usuarios (e2e)', () => {
         email: `x@${SLUG}.test`,
         fullName: 'X Y',
         role: 'COOK',
-        password: 'una-clave-larga',
         branchIds: ['6f1c2a51-6a39-4d5c-9d0b-3c6a9b1b2c3d'],
       })
       .expect(400);

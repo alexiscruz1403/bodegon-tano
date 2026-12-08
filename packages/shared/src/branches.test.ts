@@ -33,16 +33,15 @@ describe('sucursales', () => {
 });
 
 describe('usuarios', () => {
-  it('pide sucursal y contraseña larga', () => {
+  it('normaliza el email y pide al menos una sucursal', () => {
     const base = {
       email: 'Nuevo@Local.com',
       fullName: 'Nuevo Mozo',
       role: 'WAITER',
-      password: 'una-clave-larga',
       branchIds: ['6f1c2a51-6a39-4d5c-9d0b-3c6a9b1b2c3d'],
     };
     expect(userCreateSchema.parse(base).email).toBe('nuevo@local.com');
     expect(userCreateSchema.safeParse({ ...base, branchIds: [] }).success).toBe(false);
-    expect(userCreateSchema.safeParse({ ...base, password: 'corta' }).success).toBe(false);
+    expect(userCreateSchema.safeParse({ ...base, role: 'OWNER' }).success).toBe(false);
   });
 });
