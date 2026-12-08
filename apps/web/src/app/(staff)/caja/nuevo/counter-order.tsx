@@ -24,8 +24,18 @@ import { useSession } from '@/lib/session';
 import { cn } from '@/lib/utils';
 import { cartTotals } from '@/stores/cart-store';
 
-/** Pedido de mostrador o de salón cargado por el personal: nace confirmado (RF-ORD-02). */
-export function CounterOrder() {
+/**
+ * Pedido de mostrador o de salón cargado por el personal: nace confirmado (RF-ORD-02). Con
+ * `table`, la mesa viene fija (el mozo carga desde `/salon/mesa/[id]/nuevo`) y al terminar vuelve
+ * a `backHref`.
+ */
+export function CounterOrder({
+  table,
+  backHref = '/caja',
+}: {
+  table?: { id: string; label: string };
+  backHref?: string;
+} = {}) {
   const { data: user } = useSession();
   const branchId = user?.branches[0]?.id;
   const menu = useStaffMenu(branchId);
@@ -35,8 +45,8 @@ export function CounterOrder() {
   const ids = useId();
 
   const draft = useDraftLines();
-  const [type, setType] = useState<OrderType>('TAKEAWAY');
-  const [tableId, setTableId] = useState('');
+  const [type, setType] = useState<OrderType>(table ? 'DINE_IN' : 'TAKEAWAY');
+  const [tableId, setTableId] = useState(table?.id ?? '');
   const [customerName, setCustomerName] = useState('');
   const [notes, setNotes] = useState('');
   const [tried, setTried] = useState(false);
@@ -79,7 +89,7 @@ export function CounterOrder() {
       {
         onSuccess: (order) => {
           toast.success(`Pedido #${order.orderNumber} enviado a cocina`);
-          router.push(`/caja?pedido=${order.id}`);
+          router.push(table ? backHref : `/caja?pedido=${order.id}`);
         },
         onError: (e) => {
           const details = e instanceof ApiRequestError ? e.body.details : undefined;
@@ -103,11 +113,16 @@ export function CounterOrder() {
     <section className="pb-20 lg:pb-0">
       <div className="mb-5 flex items-center gap-2">
         <Button variant="ghost" size="icon" asChild>
-          <Link href="/caja" aria-label="Volver a caja">
+          <Link
+            href={backHref}
+            aria-label={table ? `Volver a la mesa ${table.label}` : 'Volver a caja'}
+          >
             <ArrowLeft className="size-5" aria-hidden />
           </Link>
         </Button>
-        <h1 className="text-2xl tracking-tight sm:text-3xl">Nuevo pedido</h1>
+        <h1 className="text-2xl tracking-tight sm:text-3xl">
+          {table ? `Pedido para la mesa ${table.label}` : 'Nuevo pedido'}
+        </h1>
         <span className="rounded-full bg-info/14 px-2 py-0.5 text-xs font-semibold text-info">
           Nace confirmado
         </span>
@@ -123,7 +138,7 @@ export function CounterOrder() {
           className="scroll-mt-16 rounded-xl bg-panel p-5 shadow-mise lg:sticky lg:top-4 lg:self-start"
         >
           <div
-            className="flex rounded-md bg-sunk p-0.5 text-sm"
+            className={cn('flex rounded-md bg-sunk p-0.5 text-sm', table && 'hidden')}
             role="group"
             aria-label="Tipo de pedido"
           >
@@ -148,8 +163,8 @@ export function CounterOrder() {
             ))}
           </div>
 
-          <div className="mt-4">
-            {type === 'DINE_IN' ? (
+          <div className={cn(!table && 'mt-4')}>
+            {table ? null : type === 'DINE_IN' ? (
               <>
                 <Label htmlFor={`${ids}-table`}>Mesa</Label>
                 <select

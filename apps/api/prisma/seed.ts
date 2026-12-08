@@ -182,6 +182,15 @@ const PRODUCTS: SeedProduct[] = [
 
 const TABLES = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
 
+/** Terraza con mesas redondas y una larga para grupos. */
+const TERRACE_TABLES = [
+  { label: '20', shape: 'ROUND', capacity: 2, width: 70, height: 70, posX: 60, posY: 60 },
+  { label: '21', shape: 'ROUND', capacity: 2, width: 70, height: 70, posX: 200, posY: 60 },
+  { label: '22', shape: 'ROUND', capacity: 2, width: 70, height: 70, posX: 340, posY: 60 },
+  { label: '23', shape: 'RECTANGLE', capacity: 6, width: 140, height: 80, posX: 60, posY: 240 },
+  { label: '24', shape: 'RECTANGLE', capacity: 6, width: 140, height: 80, posX: 280, posY: 240 },
+] as const;
+
 function qrToken(): string {
   return randomBytes(12).toString('base64url'); // 16 caracteres
 }
@@ -318,9 +327,30 @@ async function main(): Promise<void> {
     })),
   });
 
+  // Las primeras mesas del salón principal son del mozo demo (vista "Mis mesas").
+  const waiter = await prisma.user.findFirstOrThrow({
+    where: { restaurantId: restaurant.id, role: 'WAITER' },
+  });
+  await prisma.table.updateMany({
+    where: { branchId: branch.id, label: { in: ['1', '2', '3', '5', '6'] } },
+    data: { assignedWaiterId: waiter.id },
+  });
+
+  const terrace = await prisma.diningArea.create({
+    data: { branchId: branch.id, name: 'Terraza', sortOrder: 1, width: 800, height: 500 },
+  });
+  await prisma.table.createMany({
+    data: TERRACE_TABLES.map((t) => ({
+      branchId: branch.id,
+      areaId: terrace.id,
+      ...t,
+      qrToken: qrToken(),
+    })),
+  });
+
   console.log(
     `Seed listo: ${restaurant.name} / ${branch.name}, ${USERS.length} usuarios, ` +
-      `${PRODUCTS.length} productos, ${TABLES.length} mesas.`,
+      `${PRODUCTS.length} productos, ${TABLES.length + TERRACE_TABLES.length} mesas.`,
   );
 }
 

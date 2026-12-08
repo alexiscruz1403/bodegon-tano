@@ -6,11 +6,11 @@ import {
   ChefHat,
   ClipboardList,
   LayoutDashboard,
+  LayoutGrid,
   Loader2,
   LogOut,
   Menu,
   type LucideIcon,
-  QrCode,
   Receipt,
   ShieldX,
   ToggleRight,
@@ -34,11 +34,12 @@ const ICONS: Record<string, LucideIcon> = {
   '/cocina': ChefHat,
   '/pedidos': ClipboardList,
   '/admin/carta': BookOpen,
-  '/admin/mesas': QrCode,
+  '/admin/salones': LayoutGrid,
   '/disponibilidad': ToggleRight,
 };
 
-const FULL_BLEED = ['/cocina'];
+/** Pantallas sin márgenes: la cocina (tablet) y el editor del plano (lienzo + panel). */
+const FULL_BLEED = [/^\/cocina(\/|$)/, /^\/admin\/salones\/[^/]+\/editor$/];
 
 export function StaffShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -65,7 +66,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
   const allowed = canAccessRoute(user.role, pathname);
   const branch = user.branches[0];
   const active = activeRoute(pathname);
-  const fullBleed = allowed && FULL_BLEED.some((p) => pathname.startsWith(p));
+  const fullBleed = allowed && FULL_BLEED.some((p) => p.test(pathname));
   const onLogout = () => logout.mutate(undefined, { onSettled: () => router.replace('/login') });
 
   const nav = (onNavigate?: () => void) => (
@@ -170,7 +171,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
         {nav()}
       </nav>
 
-      {/* La cocina ocupa todo el alto y el ancho, sin márgenes (pantalla de tablet). */}
+      {/* Cocina y editor del plano ocupan todo el alto y el ancho, sin márgenes. */}
       <main className={cn('min-w-0', fullBleed ? 'flex flex-col' : 'px-4 pt-5 pb-10 sm:p-8')}>
         {allowed ? (
           children

@@ -1,6 +1,8 @@
 'use client';
 
 import {
+  FLOOR_EVENTS,
+  type FloorEventPayload,
   JOIN_MESSAGE,
   type JoinRoom,
   ORDER_EVENTS,
@@ -145,13 +147,38 @@ function useLatest<T>(value: T) {
 // ── Personal ─────────────────────────────────────────────────────────────
 
 /**
- * Conecta el socket del personal (montado en el layout) y mantiene frescas las consultas de
- * pedidos: cada evento invalida `['orders']`, que incluye listas, detalles y la cocina.
+ * Conecta el socket del personal (montado en el layout) y mantiene frescas las consultas: cada
+ * evento de pedido invalida `['orders']` (listas, detalles, cocina) y también `['floor']`, porque
+ * el plano muestra los pedidos por confirmar y listos de cada mesa. Los eventos del salón
+ * invalidan ambos (una transferencia cambia la mesa de los pedidos).
  */
 export function useStaffRealtime(enabled: boolean): void {
   const qc = useQueryClient();
-  useOrderEvents(() => void qc.invalidateQueries({ queryKey: ['orders'] }), enabled);
-  useReconnect('staff', enabled, () => void qc.invalidateQueries({ queryKey: ['orders'] }));
+  const refreshAll = () => {
+    void qc.invalidateQueries({ queryKey: ['orders'] });
+    void qc.invalidateQueries({ queryKey: ['floor'] });
+  };
+  useOrderEvents(refreshAll, enabled);
+  useFloorEvents(refreshAll, enabled);
+  useReconnect('staff', enabled, refreshAll);
+}
+
+/** Escucha los eventos del salón (mesas, sesiones y transferencias). */
+export function useFloorEvents(
+  handler: (payload: FloorEventPayload) => void,
+  enabled = true,
+): void {
+  const latest = useLatest(handler);
+  useEffect(() => {
+    if (!enabled) return;
+    const socket = channels.staff.acquire();
+    const on = (payload: FloorEventPayload) => latest.current(payload);
+    for (const event of FLOOR_EVENTS) socket.on(event, on);
+    return () => {
+      for (const event of FLOOR_EVENTS) socket.off(event, on);
+      channels.staff.release();
+    };
+  }, [enabled, latest]);
 }
 
 /** Escucha los eventos de pedido de las sucursales del usuario. */

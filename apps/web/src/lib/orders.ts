@@ -28,7 +28,7 @@ export const OPS_REFRESH_MS = 10_000;
 export const TRACKING_REFRESH_MS = 5_000;
 
 /** Intervalo de respaldo: solo mientras no hay socket. */
-function useFallbackInterval(kind: ChannelKind, ms: number, live = true): number | false {
+export function useFallbackInterval(kind: ChannelKind, ms: number, live = true): number | false {
   const { connected } = useRealtimeStatus(kind);
   return live && !connected ? ms : false;
 }
@@ -147,7 +147,12 @@ function useOrderMutation<TVars>(fn: (vars: TVars) => Promise<OrderDetail>) {
   return useMutation({
     mutationFn: fn,
     onSuccess: (order) => qc.setQueryData(orderKeys.detail(order.id), order),
-    onSettled: () => qc.invalidateQueries({ queryKey: ['orders', 'list'] }),
+    // El plano también: los puntos de cada mesa y el total dependen de los pedidos.
+    onSettled: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: ['orders', 'list'] }),
+        qc.invalidateQueries({ queryKey: ['floor'] }),
+      ]),
   });
 }
 

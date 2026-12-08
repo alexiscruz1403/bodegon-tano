@@ -18,7 +18,7 @@ export interface StaffRoute {
 export const STAFF_ROUTES: readonly StaffRoute[] = [
   { href: '/admin', label: 'Resumen', roles: [Role.ADMIN] },
   { href: '/admin/carta', label: 'Carta', roles: [Role.ADMIN] },
-  { href: '/admin/mesas', label: 'Mesas', roles: [Role.ADMIN] },
+  { href: '/admin/salones', label: 'Salones y mesas', roles: [Role.ADMIN] },
   { href: '/caja', label: 'Caja', roles: [Role.ADMIN, Role.CASHIER] },
   { href: '/salon', label: 'Salón', roles: [Role.ADMIN, Role.WAITER, Role.CASHIER] },
   { href: '/cocina', label: 'Cocina', roles: [Role.ADMIN, Role.COOK] },

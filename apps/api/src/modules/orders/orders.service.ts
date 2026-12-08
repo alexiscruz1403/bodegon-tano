@@ -41,6 +41,14 @@ import { type RequestUser } from '../../common/decorators/current-user.decorator
 import { money } from '../../common/money';
 import { type Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { FLOOR_DOMAIN_EVENT, type FloorDomainEvent } from '../floor/floor-events';
+import {
+  assertCanOperate,
+  ensureOpenSession,
+  lockTable,
+  tableOwnership,
+  waiterFor,
+} from '../floor/table-session.tx';
 import { ORDER_DOMAIN_EVENT, type OrderDomainEvent } from './order-events';
 import { type CatalogProduct, type PricedLine, priceOrderItems } from './order-pricing';
 
@@ -58,7 +66,7 @@ interface OrderRef {
   trackingToken: string;
 }
 
-const summaryInclude = {
+export const summaryInclude = {
   table: { select: { id: true, label: true } },
   waiter: { select: { id: true, fullName: true } },
   items: { select: { quantity: true } },
@@ -100,6 +108,8 @@ interface NewOrder {
   items: OrderItemInputParsed[];
   createdById: string | null;
   waiterId: string | null;
+  /** Personal que carga el pedido: se valida que pueda operar la mesa (nota 1). */
+  actor: RequestUser | null;
 }
 
 /** Pedidos: alta, cotización en servidor, máquina de estados e historial (SPEC §6). */
@@ -149,8 +159,10 @@ export class OrdersService {
       items: input.items,
       createdById: null,
       waiterId: null,
+      actor: null,
     });
     this.publish(RealtimeEvent.ORDER_CREATED, order, null, order.status);
+    this.publishSession(order);
     return {
       orderNumber: order.orderNumber,
       pickupCode: order.pickupCode,
@@ -193,14 +205,33 @@ export class OrdersService {
       items: input.items,
       createdById: user.sub,
       waiterId: user.role === Role.WAITER ? user.sub : null,
+      actor: user,
     });
     this.publish(RealtimeEvent.ORDER_CREATED, order, null, order.status);
+    this.publishSession(order);
     return this.detail(user, order.id);
   }
 
-  /** Crea el pedido con número diario sin duplicados (RNF-08): todo en una transacción. */
+  /**
+   * Crea el pedido con número diario sin duplicados (RNF-08): todo en una transacción. Un pedido de
+   * mesa se asocia a la sesión abierta, o la abre si la mesa estaba libre (SPEC §6.4).
+   */
   private insert(o: NewOrder) {
     return this.prisma.$transaction(async (tx) => {
+      let session: { sessionId: string; waiterId: string | null; opened: boolean } | null = null;
+      if (o.tableId) {
+        const table = await lockTable(tx, o.tableId);
+        if (o.actor) assertCanOperate(o.actor, table);
+        session = await ensureOpenSession(tx, table, {
+          waiterId: o.actor ? waiterFor(o.actor) : null,
+        });
+        if (session.opened && session.waiterId && !table.assignedWaiterId) {
+          await tx.table.update({
+            where: { id: table.id },
+            data: { assignedWaiterId: session.waiterId },
+          });
+        }
+      }
       const priced = await this.price(tx, o.restaurantId, o.items);
       const date = businessDate(new Date(), o.timezone);
       const [counter] = await tx.$queryRaw<{ last_number: number }[]>`
@@ -222,7 +253,8 @@ export class OrdersService {
           source: o.source,
           status: o.status,
           tableId: o.tableId,
-          waiterId: o.waiterId,
+          tableSessionId: session?.sessionId ?? null,
+          waiterId: o.waiterId ?? session?.waiterId ?? null,
           createdById: o.createdById,
           customerName: o.customerName,
           customerPhone: o.customerPhone,
@@ -245,7 +277,12 @@ export class OrdersService {
         },
       });
       await this.createItems(tx, order.id, priced.lines);
-      return order;
+      return {
+        ...order,
+        tableId: o.tableId,
+        sessionId: session?.sessionId ?? null,
+        sessionOpened: session?.opened ?? false,
+      };
     });
   }
 
@@ -401,6 +438,7 @@ export class OrdersService {
     if (!canChangeStatus(user.role, order.status, to)) {
       throw new ForbiddenException('Tu rol no puede hacer este cambio de estado.');
     }
+    if (to === OrderStatus.CONFIRMED) await this.assertWaiterTable(user, order.tableId);
     await this.prisma.$transaction((tx) =>
       this.transition(tx, order.id, order.status, to, { changedById: user.sub, note }),
     );
@@ -444,6 +482,7 @@ export class OrdersService {
       }
       throw new ForbiddenException('Tu rol no puede modificar pedidos.');
     }
+    await this.assertWaiterTable(user, order.tableId);
     await this.prisma.$transaction(async (tx) => {
       const priced = await this.price(tx, user.restaurantId, items);
       const total = fromCents(priced.subtotalCents);
@@ -462,11 +501,25 @@ export class OrdersService {
   private async findForUpdate(user: RequestUser, id: string) {
     const order = await this.prisma.order.findFirst({
       where: { id, branch: { restaurantId: user.restaurantId } },
-      select: { id: true, status: true, branchId: true, orderNumber: true, trackingToken: true },
+      select: {
+        id: true,
+        status: true,
+        branchId: true,
+        orderNumber: true,
+        trackingToken: true,
+        tableId: true,
+      },
     });
     if (!order) throw new NotFoundException(ORDER_NOT_FOUND);
     await this.branchAccess.assert(user, order.branchId);
     return order;
+  }
+
+  /** Nota 1: el mozo confirma y modifica solo pedidos de sus mesas. */
+  private async assertWaiterTable(user: RequestUser, tableId: string | null): Promise<void> {
+    if (user.role !== Role.WAITER || !tableId) return;
+    const ownership = await tableOwnership(this.prisma, tableId);
+    if (ownership) assertCanOperate(user, ownership);
   }
 
   /**
@@ -598,6 +651,24 @@ export class OrdersService {
     this.events.emit(ORDER_DOMAIN_EVENT, payload);
   }
 
+  /** Un pedido de mesa libre abre la sesión: el plano lo muestra ocupado al instante. */
+  private publishSession(order: {
+    branchId: string;
+    tableId: string | null;
+    sessionId: string | null;
+    sessionOpened: boolean;
+  }): void {
+    if (!order.sessionOpened || !order.tableId || !order.sessionId) return;
+    const payload: FloorDomainEvent = {
+      event: RealtimeEvent.TABLE_SESSION_OPENED,
+      branchId: order.branchId,
+      tableIds: [order.tableId],
+      sessionId: order.sessionId,
+      at: new Date().toISOString(),
+    };
+    this.events.emit(FLOOR_DOMAIN_EVENT, payload);
+  }
+
   // ── Seguimiento público ───────────────────────────────────────────────
 
   async publicOrder(trackingToken: string): Promise<PublicOrder> {
@@ -645,7 +716,7 @@ function transitionError(from: OrderStatus, to: OrderStatus): ConflictException 
 
 const iso = (d: Date | null): string | null => (d ? d.toISOString() : null);
 
-function toSummary(o: SummaryRow | DetailRow): OrderSummary {
+export function toSummary(o: SummaryRow | DetailRow): OrderSummary {
   return {
     id: o.id,
     orderNumber: o.orderNumber,
