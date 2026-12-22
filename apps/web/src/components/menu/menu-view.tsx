@@ -11,9 +11,12 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { CartSheet, priceLines } from '@/components/cart/cart-sheet';
+import { AppHead } from '@/components/install/app-head';
+import { InstallBanner } from '@/components/install/install-banner';
 import { ThemeCycleButton } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
 import { RefreshButton } from '@/components/ui/refresh-button';
+import { APP_LAUNCH_PARAM, branchApp } from '@/lib/app-manifest';
 import { formatCents } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import {
@@ -41,6 +44,16 @@ export function MenuView({ menu, table }: { menu: PublicMenu; table?: CartTable 
     if (hydrated && table && cart.table?.qrToken !== table.qrToken) setTable(branchId, table);
   }, [hydrated, table, cart.table?.qrToken, setTable, branchId]);
 
+  // Abierta desde el ícono de la app: la mesa de una visita anterior ya no vale.
+  useEffect(() => {
+    if (!hydrated || table) return;
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has(APP_LAUNCH_PARAM)) return;
+    setTable(branchId, null);
+    url.searchParams.delete(APP_LAUNCH_PARAM);
+    window.history.replaceState(null, '', url);
+  }, [hydrated, table, setTable, branchId]);
+
   const products = useMemo(
     () => new Map(menu.categories.flatMap((c) => c.products.map((p) => [p.id, p] as const))),
     [menu],
@@ -51,10 +64,12 @@ export function MenuView({ menu, table }: { menu: PublicMenu; table?: CartTable 
   // Fuera de horario se mira pero no se pide (RF-SCH-03); sin mesa, solo si toma pedidos para retirar.
   const closed = !menu.branch.isOpen;
   const noTakeaway = !currentTable && !menu.branch.acceptsTakeaway;
+  const app = branchApp(menu);
   const blocked = closed || noTakeaway;
 
   return (
     <div className="mx-auto min-h-dvh max-w-[560px] bg-panel pb-28 sm:my-6 sm:min-h-0 sm:rounded-3xl sm:shadow-mise">
+      <AppHead app={app} />
       {blocked && (
         <p
           role="status"
@@ -116,6 +131,7 @@ export function MenuView({ menu, table }: { menu: PublicMenu; table?: CartTable 
             </span>
           )}
         </div>
+        <InstallBanner app={app} className="mt-3" />
       </header>
 
       {menu.categories.length === 0 ? (

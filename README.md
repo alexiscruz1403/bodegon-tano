@@ -6,7 +6,7 @@ pantalla de cocina en tiempo real y pantalla de pedidos listos. Proyecto de port
 **Stack:** Next.js (App Router), NestJS, Socket.IO, PostgreSQL + Prisma, Redis, TypeScript estricto, pnpm + Turborepo.
 
 > Estado: **Etapas 0 a 6 completas** (MVP, tiempo real, salón y mesas, multi-sucursal, resumen del día, QR en
-> PDF, cocina instalable y modo claro).
+> PDF, apps instalables y modo claro).
 
 ![Demo: pedido online, caja, cocina, pantalla de retiro y entrega con código](.github/media/demo.gif)
 
@@ -38,6 +38,9 @@ código. Nada se recarga: todo llega por socket.
   línea de tiempo.
 - **Administración**: carta, sucursales, salones con editor visual del plano (arrastrar, forma, tamaño,
   rotación y capacidad), QR por mesa, usuarios y roles.
+- **Apps instalables (PWA)**: una por rol (Administración, Caja, Salón y Cocina) y una por sucursal para el
+  cliente, con un banner para instalarlas. Requieren HTTPS y conexión. En iPhone y iPad el banner muestra los
+  pasos, porque iOS no permite abrir la instalación desde un botón.
 
 ## Arquitectura
 

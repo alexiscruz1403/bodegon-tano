@@ -12,6 +12,8 @@ import { useEffect, useState } from 'react';
 import { Check, CircleAlert, PackageCheck, SearchX, WifiOff } from 'lucide-react';
 import Link from 'next/link';
 import { toast } from 'sonner';
+import { AppHead } from '@/components/install/app-head';
+import { InstallBanner } from '@/components/install/install-banner';
 import { StatusBadge } from '@/components/orders/status-badge';
 import { Button } from '@/components/ui/button';
 import { HoldButton } from '@/components/ui/hold-button';
@@ -19,6 +21,7 @@ import { RefreshButton } from '@/components/ui/refresh-button';
 import { DetailSkeleton } from '@/components/ui/skeleton';
 import { errorMessage } from '@/components/ui/states';
 import { ApiRequestError } from '@/lib/api-client';
+import { branchApp } from '@/lib/app-manifest';
 import { formatMoney, formatTime } from '@/lib/format';
 import { orderKeys, useCancelTracking, useTracking } from '@/lib/orders';
 import { usePublicRoom } from '@/lib/realtime';
@@ -85,11 +88,13 @@ export function TrackingView({ token }: { token: string }) {
   }
 
   const menuHref = `/r/${order.restaurant.slug}/${order.branch.slug}`;
+  const app = branchApp(order);
   const cancelled = order.status === 'CANCELLED';
   const current = FLOW.indexOf(order.status);
 
   return (
     <main className="mx-auto min-h-dvh max-w-[560px] bg-panel px-[18px] pt-6 pb-10 sm:my-6 sm:min-h-0 sm:rounded-3xl sm:shadow-mise">
+      <AppHead app={app} />
       <header className="flex items-start justify-between gap-3">
         <div>
           <p className="text-[13px] text-mute">
@@ -214,6 +219,8 @@ export function TrackingView({ token }: { token: string }) {
         </ol>
       )}
 
+      <InstallBanner app={app} className="mt-6" />
+
       <details className="mt-6 rounded-xl bg-sunk px-4 py-3">
         <summary className="cursor-pointer font-semibold">
           Ver detalle
@@ -263,6 +270,14 @@ export function TrackingView({ token }: { token: string }) {
             Mantené para cancelar el pedido
           </HoldButton>
           <p className="mt-2 text-xs text-mute">Podés cancelarlo hasta que el local lo confirme.</p>
+        </div>
+      )}
+
+      {!cancelled && (
+        <div className="mt-6 text-center">
+          <Button variant="ghost" asChild>
+            <Link href={menuHref}>Volver a la carta</Link>
+          </Button>
         </div>
       )}
     </main>

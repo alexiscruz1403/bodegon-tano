@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 
 /**
- * Pantalla de cocina como app (etapa 6): pantalla completa, pantalla siempre encendida y
- * service worker. Todo degrada en silencio donde el navegador no lo soporta.
+ * Pantalla de cocina como app (etapa 6): pantalla completa y pantalla siempre
+ * encendida. Todo degrada en silencio donde el navegador no lo soporta.
  */
 
 function subscribeFullscreen(onChange: () => void) {
@@ -57,12 +57,4 @@ export function useWakeLock(enabled = true) {
       void lock?.release().catch(() => undefined);
     };
   }, [enabled]);
-}
-
-/** Registra el service worker (solo en producción: en dev cachearía chunks que cambian). */
-export function useServiceWorker() {
-  useEffect(() => {
-    if (process.env.NODE_ENV !== 'production' || !('serviceWorker' in navigator)) return;
-    void navigator.serviceWorker.register('/sw.js').catch(() => undefined);
-  }, []);
 }

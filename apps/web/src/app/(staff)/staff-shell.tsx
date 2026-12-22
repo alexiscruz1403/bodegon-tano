@@ -23,9 +23,13 @@ import * as Dialog from '@radix-ui/react-dialog';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { AppHead } from '@/components/install/app-head';
+import { InstallBanner } from '@/components/install/install-banner';
+import { InstallMenuButton } from '@/components/install/install-menu-button';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
 import { ShellSkeleton } from '@/components/ui/skeleton';
+import { appForRole } from '@/lib/app-manifest';
 import { useCurrentBranch, useSelectBranch } from '@/lib/branch';
 import { useStaffRealtime } from '@/lib/realtime';
 import { useLogout, useSession } from '@/lib/session';
@@ -89,6 +93,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
     return <ShellSkeleton />;
   }
 
+  const app = appForRole(user.role);
   const allowed = canAccessRoute(user.role, pathname);
   const active = activeRoute(pathname);
   const fullBleed = allowed && FULL_BLEED.some((p) => p.test(pathname));
@@ -160,6 +165,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
             <span className="truncate text-xs text-mute">{user.email}</span>
           </span>
         </Link>
+        <InstallMenuButton app={app} />
         <Button
           variant="ghost"
           size="sm"
@@ -176,6 +182,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="grid min-h-dvh grid-cols-1 grid-rows-[auto_minmax(0,1fr)] md:grid-cols-[232px_minmax(0,1fr)] md:grid-rows-1">
+      <AppHead app={app} />
       {/* Mobile: barra superior con el nombre de la sección y el menú en un panel lateral. */}
       <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-panel/95 px-2 backdrop-blur md:hidden">
         <Dialog.Root open={menuOpen} onOpenChange={setMenuOpen}>
@@ -225,6 +232,13 @@ export function StaffShell({ children }: { children: ReactNode }) {
         ref={main}
         className={cn('min-w-0', fullBleed ? 'flex flex-col' : 'px-4 pt-5 pb-10 sm:p-8')}
       >
+        {pathname === ROLE_HOME[user.role] && (
+          <InstallBanner
+            app={app}
+            tone={fullBleed ? 'kitchen' : 'default'}
+            className={fullBleed ? undefined : 'mb-5'}
+          />
+        )}
         {allowed ? (
           children
         ) : (
