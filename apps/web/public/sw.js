@@ -1,5 +1,5 @@
 /*
- * Service worker de la pantalla de cocina (PWA). Mínimo a propósito: los pedidos llegan por
+ * Service worker de las apps instalables (personal y carta). Mínimo a propósito: los pedidos llegan por
  * socket y la API nunca se cachea. Solo guarda los assets inmutables de Next para que la
  * pantalla vuelva rápido después de un corte.
  */

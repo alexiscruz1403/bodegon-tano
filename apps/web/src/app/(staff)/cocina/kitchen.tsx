@@ -19,7 +19,7 @@ import { errorMessage } from '@/components/ui/states';
 import { orderKeys, useItemStatus, useKitchenOrders, useKitchenStatus } from '@/lib/orders';
 import { useRealtimeStatus } from '@/lib/realtime';
 import { useCurrentBranch } from '@/lib/branch';
-import { useFullscreen, useServiceWorker, useWakeLock } from '@/lib/kitchen-device';
+import { useFullscreen, useWakeLock } from '@/lib/kitchen-device';
 import { playChime, unlockSound } from '@/lib/sound';
 import { cn } from '@/lib/utils';
 
@@ -47,7 +47,6 @@ export function Kitchen() {
   const now = useNow(1_000);
   const fullscreen = useFullscreen();
   useWakeLock();
-  useServiceWorker();
 
   useNewOrderChime(query.data, sound);
 
