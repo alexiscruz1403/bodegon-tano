@@ -6,8 +6,8 @@ import { E2E } from '../playwright.config';
  * desde el celular, la caja, la cocina y la TV de retiro. Nada se recarga: todo llega por socket.
  */
 
-const MENU = '/r/almacen-tano/palermo';
-const SCREEN = '/pantalla/almacen-tano/palermo';
+const MENU = '/r/bodegon-tano/palermo';
+const SCREEN = '/pantalla/bodegon-tano/palermo';
 const PASSWORD = process.env.SEED_DEMO_PASSWORD ?? 'demo-almacen-2026';
 const PRODUCT = 'Agua con gas 500 ml';
 
@@ -45,8 +45,8 @@ test('pedido online: caja confirma, cocina prepara y se retira con número y có
   browser,
 }) => {
   const customer = await (await browser.newContext()).newPage();
-  const cashier = await staff(browser, 'caja@almacentano.demo', '/caja');
-  const cook = await staff(browser, 'cocina@almacentano.demo', '/cocina');
+  const cashier = await staff(browser, 'caja@bodegontano.demo', '/caja');
+  const cook = await staff(browser, 'cocina@bodegontano.demo', '/cocina');
   const tv = await (await browser.newContext()).newPage();
   await tv.goto(SCREEN);
   await expect(cook.getByText('En vivo')).toBeVisible();
@@ -98,7 +98,7 @@ test('pedido desde el QR de la mesa llega a la cocina', async ({ browser }) => {
   // El QR de una mesa sembrada, como lo vería el admin.
   const api = await request.newContext({ baseURL: E2E.API_URL });
   const login = await api.post('/api/v1/auth/login', {
-    data: { email: 'admin@almacentano.demo', password: PASSWORD },
+    data: { email: 'admin@bodegontano.demo', password: PASSWORD },
   });
   const { accessToken, user } = (await login.json()) as {
     accessToken: string;
@@ -111,7 +111,7 @@ test('pedido desde el QR de la mesa llega a la cocina', async ({ browser }) => {
   ).json()) as { tables: { label: string; qrToken: string }[] }[];
   const table = areas[0]!.tables[0]!;
 
-  const cook = await staff(browser, 'cocina@almacentano.demo', '/cocina');
+  const cook = await staff(browser, 'cocina@bodegontano.demo', '/cocina');
   const customer = await (await browser.newContext()).newPage();
   await customer.goto(`/m/${table.qrToken}`);
   const n = await placeOrder(customer, 'Enviar pedido a la cocina', false);

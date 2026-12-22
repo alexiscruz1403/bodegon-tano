@@ -1,5 +1,6 @@
 import { ROLE_HOME, Role } from '@gastro/shared';
 import type { MetadataRoute } from 'next';
+import { BRAND_NAME } from './brand';
 
 /**
  * Apps instalables (PWA): una por rol del personal y una por sucursal para el cliente. Todas usan
@@ -31,7 +32,7 @@ interface StaffApp extends InstallableApp {
 function staffApp(icon: AppIconId, role: Role, label: string, description: string): StaffApp {
   return {
     id: ROLE_HOME[role],
-    name: `Mise ${label}`,
+    name: `${BRAND_NAME} ${label}`,
     shortName: label,
     manifest: `/apps/${icon}/app.webmanifest`,
     icon,

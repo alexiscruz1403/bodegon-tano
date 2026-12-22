@@ -1,5 +1,5 @@
 /**
- * Seed de demo: restaurante "Almacén Tano" con dos sucursales. Palermo (sin horarios cargados:
+ * Seed de demo: restaurante "Bodegón Tano" con dos sucursales. Palermo (sin horarios cargados:
  * siempre abierta, para que la demo funcione a cualquier hora) y Belgrano (con horarios, un cierre
  * y disponibilidad propia). Un usuario por rol, carta con variantes y adicionales, y mesas con QR.
  * Es idempotente: borra los datos del restaurante demo y los vuelve a crear.
@@ -14,8 +14,8 @@ const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }),
 });
 
-const RESTAURANT_SLUG = 'almacen-tano';
-const DEMO_DOMAIN = 'almacentano.demo';
+const RESTAURANT_SLUG = 'bodegon-tano';
+const DEMO_DOMAIN = 'bodegontano.demo';
 
 const USERS: { email: string; fullName: string; role: UserRole }[] = [
   { email: `admin@${DEMO_DOMAIN}`, fullName: 'Martina Ruiz', role: 'ADMIN' },
@@ -244,7 +244,7 @@ async function main(): Promise<void> {
 
   const restaurant = await prisma.restaurant.create({
     data: {
-      name: 'Almacén Tano',
+      name: 'Bodegón Tano',
       slug: RESTAURANT_SLUG,
       phone: '+54 11 4000-0000',
       email: `hola@${DEMO_DOMAIN}`,

@@ -13,7 +13,7 @@ vi.mock('next/navigation', () => ({
 
 const user = {
   id: '6f9619ff-8b86-4d01-b42d-00cf4fc964ff',
-  email: 'cocina@almacentano.demo',
+  email: 'cocina@bodegontano.demo',
   fullName: 'Raúl Gómez',
   role: 'COOK',
   restaurantId: '6f9619ff-8b86-4d01-b42d-00cf4fc964fe',
@@ -66,7 +66,7 @@ describe('LoginForm', () => {
       }),
     );
     render(<LoginForm />, { wrapper });
-    await userEvent.type(screen.getByLabelText('Email'), 'cocina@almacentano.demo');
+    await userEvent.type(screen.getByLabelText('Email'), 'cocina@bodegontano.demo');
     await userEvent.type(screen.getByLabelText('Contraseña'), 'incorrecta');
     await userEvent.click(screen.getByRole('button', { name: 'Entrar' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -81,7 +81,7 @@ describe('LoginForm', () => {
         : json(401, { statusCode: 401, error: 'Unauthorized', message: 'Sin sesión' }),
     );
     render(<LoginForm />, { wrapper });
-    await userEvent.type(screen.getByLabelText('Email'), 'cocina@almacentano.demo');
+    await userEvent.type(screen.getByLabelText('Email'), 'cocina@bodegontano.demo');
     await userEvent.type(screen.getByLabelText('Contraseña'), 'demo-almacen-2026');
     await userEvent.click(screen.getByRole('button', { name: 'Entrar' }));
     await vi.waitFor(() => expect(replace).toHaveBeenCalledWith('/cocina'));
@@ -109,7 +109,7 @@ describe('LoginForm', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Entrar como Cocina' }));
     const call = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/auth/login'));
     expect(JSON.parse(String((call![1] as RequestInit).body))).toEqual({
-      email: 'cocina@almacentano.demo',
+      email: 'cocina@bodegontano.demo',
       password: 'demo-de-prueba',
     });
     vi.unstubAllEnvs();

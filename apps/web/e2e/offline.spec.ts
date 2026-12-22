@@ -7,7 +7,7 @@ import { PASSWORD, staff } from './staff';
  * solo al volver, y lo que no, se bloquea sin perder lo cargado.
  */
 
-const MENU = '/r/almacen-tano/palermo';
+const MENU = '/r/bodegon-tano/palermo';
 const PRODUCT = 'Agua con gas 500 ml';
 const PHONE = { viewport: { width: 390, height: 844 } };
 
@@ -18,7 +18,7 @@ let branchId: string;
 test.beforeAll(async () => {
   api = await request.newContext({ baseURL: E2E.API_URL });
   const login = await api.post('/api/v1/auth/login', {
-    data: { email: 'admin@almacentano.demo', password: PASSWORD },
+    data: { email: 'admin@bodegontano.demo', password: PASSWORD },
   });
   const { accessToken, user } = (await login.json()) as {
     accessToken: string;
@@ -74,7 +74,7 @@ test('cocina: recarga sin conexión, prepara un pedido y se sincroniza al volver
   browser,
 }, info) => {
   const order = await createOrder();
-  const cook = await staff(browser, 'cocina@almacentano.demo', '/cocina');
+  const cook = await staff(browser, 'cocina@bodegontano.demo', '/cocina');
   const ticket = cook.getByRole('article', { name: `Pedido ${order.orderNumber}` });
   await expect(ticket).toBeVisible();
   await saved(cook, '/cocina');
@@ -105,7 +105,7 @@ test('caja: un cobro sin conexión que otro ya registró queda para revisar', as
   browser,
 }, info) => {
   const order = await createOrder();
-  const cashier = await staff(browser, 'caja@almacentano.demo', '/caja');
+  const cashier = await staff(browser, 'caja@bodegontano.demo', '/caja');
   const row = cashier.getByRole('button', { name: new RegExp(`#${order.orderNumber}\\b`) });
   await row.click();
   await expect(cashier.getByRole('button', { name: 'Registrar cobro' })).toBeVisible();
@@ -135,7 +135,7 @@ test('caja: un cobro sin conexión que otro ya registró queda para revisar', as
 });
 
 test('mostrador: el ticket sobrevive a una recarga y se envía al volver', async ({ browser }) => {
-  const page = await staff(browser, 'caja@almacentano.demo', '/caja');
+  const page = await staff(browser, 'caja@bodegontano.demo', '/caja');
   await saved(page, '/caja/nuevo');
   page.on('dialog', (d) => void d.accept());
 
@@ -157,7 +157,7 @@ test('mostrador: el ticket sobrevive a una recarga y se envía al volver', async
 });
 
 test('una pantalla sin guardar avisa y se abre sola al volver', async ({ browser }) => {
-  const page = await staff(browser, 'caja@almacentano.demo', '/caja');
+  const page = await staff(browser, 'caja@bodegontano.demo', '/caja');
   await saved(page, '/caja');
   await cut(page);
   await page.goto('/pedidos/6f9619ff-8b86-4d01-b42d-00cf4fc964ff');
@@ -167,7 +167,7 @@ test('una pantalla sin guardar avisa y se abre sola al volver', async ({ browser
 });
 
 test('salir sin conexión cierra la sesión también en el servidor', async ({ browser }) => {
-  const page = await staff(browser, 'caja@almacentano.demo', '/caja');
+  const page = await staff(browser, 'caja@bodegontano.demo', '/caja');
   await saved(page, '/login');
   await cut(page);
   await page.getByRole('button', { name: 'Salir' }).click();

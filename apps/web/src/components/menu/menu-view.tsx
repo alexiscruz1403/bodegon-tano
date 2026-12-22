@@ -6,10 +6,11 @@ import {
   fromPriceCents,
   nextOpeningLabel,
 } from '@gastro/shared';
-import { Clock, MapPin, UtensilsCrossed, X } from 'lucide-react';
+import { Clock, MapPin, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { BrandLogo } from '@/components/brand-logo';
 import { CartSheet, priceLines } from '@/components/cart/cart-sheet';
 import { AppHead } from '@/components/install/app-head';
 import { InstallBanner } from '@/components/install/install-banner';
@@ -88,9 +89,7 @@ export function MenuView({ menu, table }: { menu: PublicMenu; table?: CartTable 
       )}
       <header className="px-[18px] pt-5 pb-2">
         <div className="flex items-center gap-2.5">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-acc text-on-acc">
-            <UtensilsCrossed className="size-5" aria-hidden />
-          </span>
+          <BrandLogo className="size-10 rounded-xl" />
           <div className="min-w-0">
             <h1 className="truncate text-xl leading-tight">{menu.restaurant.name}</h1>
             <p className="flex items-center gap-1 text-[13px] text-mute">

@@ -44,10 +44,10 @@ function errorBanner(error: unknown) {
 
 /** Usuarios del seed, uno por rol. */
 const DEMO_USERS = [
-  { label: 'Administración', email: 'admin@almacentano.demo', icon: ShieldCheck },
-  { label: 'Caja', email: 'caja@almacentano.demo', icon: Receipt },
-  { label: 'Mozo', email: 'mozo@almacentano.demo', icon: UtensilsCrossed },
-  { label: 'Cocina', email: 'cocina@almacentano.demo', icon: ChefHat },
+  { label: 'Administración', email: 'admin@bodegontano.demo', icon: ShieldCheck },
+  { label: 'Caja', email: 'caja@bodegontano.demo', icon: Receipt },
+  { label: 'Mozo', email: 'mozo@bodegontano.demo', icon: UtensilsCrossed },
+  { label: 'Cocina', email: 'cocina@bodegontano.demo', icon: ChefHat },
 ];
 
 export function LoginForm() {

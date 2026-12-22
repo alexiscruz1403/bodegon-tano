@@ -14,7 +14,7 @@ COPY . .
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
 # prisma generate lee la URL desde prisma.config.ts; en el build no se conecta a ninguna base
 ENV DATABASE_URL=postgresql://build:build@localhost:5432/build
-ARG NEXT_PUBLIC_RESTAURANT_NAME="Almacén Tano"
+ARG NEXT_PUBLIC_RESTAURANT_NAME="Bodegón Tano"
 ARG NEXT_PUBLIC_ASSETS_URL=""
 ARG NEXT_PUBLIC_DEMO_PASSWORD=""
 ENV NEXT_PUBLIC_RESTAURANT_NAME=$NEXT_PUBLIC_RESTAURANT_NAME NEXT_PUBLIC_ASSETS_URL=$NEXT_PUBLIC_ASSETS_URL NEXT_PUBLIC_DEMO_PASSWORD=$NEXT_PUBLIC_DEMO_PASSWORD TURBO_TELEMETRY_DISABLED=1 NEXT_TELEMETRY_DISABLED=1

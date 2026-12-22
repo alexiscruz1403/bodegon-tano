@@ -16,7 +16,7 @@ async function bootstrap(): Promise<void> {
   const config = app.get<ConfigService<Env, true>>(ConfigService);
   if (config.get('SWAGGER_ENABLED', { infer: true })) {
     const doc = new DocumentBuilder()
-      .setTitle('Sistema Gastronómico API')
+      .setTitle('Bodegón Tano API')
       .setDescription('API REST del sistema de gestión gastronómica.')
       .setVersion('0.1.0')
       .addBearerAuth()

@@ -3,8 +3,8 @@ import { changePasswordSchema, loginSchema } from './auth';
 
 describe('esquemas de auth', () => {
   it('normaliza el email del login', () => {
-    const r = loginSchema.parse({ email: '  Admin@AlmacenTano.demo ', password: 'x' });
-    expect(r.email).toBe('admin@almacentano.demo');
+    const r = loginSchema.parse({ email: '  Admin@BodegonTano.demo ', password: 'x' });
+    expect(r.email).toBe('admin@bodegontano.demo');
   });
 
   it('exige contraseña nueva de 10+ caracteres y distinta', () => {

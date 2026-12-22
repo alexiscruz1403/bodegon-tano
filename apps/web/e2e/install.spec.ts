@@ -4,7 +4,7 @@ import { PASSWORD, staff } from './staff';
 
 /** Apps instalables: cada rol y cada sucursal enlaza su manifest, y el banner la ofrece. */
 
-const MENU = '/r/almacen-tano/palermo';
+const MENU = '/r/bodegon-tano/palermo';
 const PHONE = { viewport: { width: 390, height: 844 } };
 
 /** Chrome valida el manifest y sus íconos; devuelve el manifest que leyó. */
@@ -44,13 +44,13 @@ async function offerInstall(page: Page) {
 }
 
 for (const { email, home, icon, name } of [
-  { email: 'admin', home: '/admin', icon: 'admin', name: 'Mise Administración' },
-  { email: 'caja', home: '/caja', icon: 'caja', name: 'Mise Caja' },
-  { email: 'mozo', home: '/salon', icon: 'salon', name: 'Mise Salón' },
-  { email: 'cocina', home: '/cocina', icon: 'cocina', name: 'Mise Cocina' },
+  { email: 'admin', home: '/admin', icon: 'admin', name: 'Bodegón Tano Administración' },
+  { email: 'caja', home: '/caja', icon: 'caja', name: 'Bodegón Tano Caja' },
+  { email: 'mozo', home: '/salon', icon: 'salon', name: 'Bodegón Tano Salón' },
+  { email: 'cocina', home: '/cocina', icon: 'cocina', name: 'Bodegón Tano Cocina' },
 ]) {
   test(`${name} se puede instalar`, async ({ browser }, info) => {
-    const page = await staff(browser, `${email}@almacentano.demo`, home, PHONE);
+    const page = await staff(browser, `${email}@bodegontano.demo`, home, PHONE);
     const app = await readApp(page, `/apps/${icon}/app.webmanifest`);
     expect(app).toMatchObject({ name, start_url: home });
 
@@ -73,7 +73,7 @@ test('la carta se instala por sucursal, también desde la mesa y el seguimiento'
 }, info) => {
   const api = await request.newContext({ baseURL: E2E.API_URL });
   const login = await api.post('/api/v1/auth/login', {
-    data: { email: 'admin@almacentano.demo', password: PASSWORD },
+    data: { email: 'admin@bodegontano.demo', password: PASSWORD },
   });
   const { accessToken, user } = (await login.json()) as {
     accessToken: string;
@@ -91,7 +91,7 @@ test('la carta se instala por sucursal, también desde la mesa y el seguimiento'
   const page = await (await browser.newContext(PHONE)).newPage();
   await page.goto(`/m/${table.qrToken}`);
   const app = await readApp(page, manifest);
-  expect(app).toMatchObject({ name: 'Almacén Tano Palermo', start_url: `${MENU}?app=1` });
+  expect(app).toMatchObject({ name: 'Bodegón Tano Palermo', start_url: `${MENU}?app=1` });
   await expect(page.getByText(`Mesa ${table.label}`, { exact: true })).toBeVisible();
   await offerInstall(page);
   await page.screenshot({ path: info.outputPath('mesa.png') });

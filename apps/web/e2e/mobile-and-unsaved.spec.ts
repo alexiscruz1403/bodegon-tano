@@ -7,7 +7,7 @@ import { staff } from './staff';
  */
 
 const PHONE = { viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true };
-const ADMIN = 'admin@almacentano.demo';
+const ADMIN = 'admin@bodegontano.demo';
 const TITLE = 'Tenés cambios sin guardar';
 
 const overflow = (page: Page) =>
@@ -103,6 +103,6 @@ test('horarios: avisa al ir a otra sección, volver atrás y recargar', async ({
 });
 
 test('el mozo de Belgrano entra a su salón', async ({ browser }) => {
-  const page = await staff(browser, 'mozo.belgrano@almacentano.demo', '/salon');
+  const page = await staff(browser, 'mozo.belgrano@bodegontano.demo', '/salon');
   await expect(page.getByText('Sucursal Belgrano').filter({ visible: true })).toBeVisible();
 });

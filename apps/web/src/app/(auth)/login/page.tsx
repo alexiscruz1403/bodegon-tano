@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
+import { BrandLogo } from '@/components/brand-logo';
+import { BRAND_NAME } from '@/lib/brand';
 import { LoginForm } from './login-form';
 
 export const metadata: Metadata = { title: 'Entrar' };
-
-const restaurantName = process.env.NEXT_PUBLIC_RESTAURANT_NAME ?? 'Sistema Gastronómico';
 
 /** Tickets de muestra: el panel derecho dice qué es el producto sin texto de marketing. */
 const TICKETS = [
@@ -36,13 +36,8 @@ export default function LoginPage() {
     <main className="grid min-h-dvh grid-cols-1 md:grid-cols-2">
       <div className="flex flex-col justify-center px-5 py-10 sm:px-16">
         <div className="mb-7 flex items-center gap-2.5">
-          <span
-            aria-hidden
-            className="grid size-8 place-items-center rounded-md bg-acc font-bold text-on-acc"
-          >
-            {restaurantName.charAt(0)}
-          </span>
-          <b>{restaurantName}</b>
+          <BrandLogo className="size-9" />
+          <b>{BRAND_NAME}</b>
         </div>
         <Suspense>
           <LoginForm />
