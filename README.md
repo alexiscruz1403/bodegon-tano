@@ -1,4 +1,6 @@
-# Sistema de Gestión Gastronómico
+# Bodegón Tano
+
+Sistema de gestión gastronómica. Demo: https://bodegontano.alexis-cruz.website
 
 Plataforma para que restaurantes gestionen pedidos en el salón, para retirar y online: carta pública por QR,
 pantalla de cocina en tiempo real y pantalla de pedidos listos. Proyecto de portfolio fullstack.
@@ -168,11 +170,11 @@ Abrí cada pantalla en una ventana distinta (o en otro navegador) para ver los c
 
 | Pantalla           | URL                                                 |
 | ------------------ | --------------------------------------------------- |
-| Carta online       | http://localhost:3000/r/almacen-tano/palermo        |
-| Carta con horarios | http://localhost:3000/r/almacen-tano/belgrano       |
+| Carta online       | http://localhost:3000/r/bodegon-tano/palermo        |
+| Carta con horarios | http://localhost:3000/r/bodegon-tano/belgrano       |
 | Caja               | http://localhost:3000/caja (usuario `caja@`)        |
 | Cocina             | http://localhost:3000/cocina (usuario `cocina@`)    |
-| Pantalla de retiro | http://localhost:3000/pantalla/almacen-tano/palermo |
+| Pantalla de retiro | http://localhost:3000/pantalla/bodegon-tano/palermo |
 
 El plano y los QR de cada salón están en Administración, Salones y mesas. Palermo no tiene horarios
 cargados (siempre abierta, para probar a cualquier hora); Belgrano tiene horario de mediodía y noche, un
@@ -184,11 +186,11 @@ Todos usan la contraseña definida en `SEED_DEMO_PASSWORD` (por defecto `demo-al
 
 | Rol            | Email                            | Entra a   |
 | -------------- | -------------------------------- | --------- |
-| Administración | `admin@almacentano.demo`         | `/admin`  |
-| Caja           | `caja@almacentano.demo`          | `/caja`   |
-| Mozo           | `mozo@almacentano.demo`          | `/salon`  |
-| Cocina         | `cocina@almacentano.demo`        | `/cocina` |
-| Mozo Belgrano  | `mozo.belgrano@almacentano.demo` | `/salon`  |
+| Administración | `admin@bodegontano.demo`         | `/admin`  |
+| Caja           | `caja@bodegontano.demo`          | `/caja`   |
+| Mozo           | `mozo@bodegontano.demo`          | `/salon`  |
+| Cocina         | `cocina@bodegontano.demo`        | `/cocina` |
+| Mozo Belgrano  | `mozo.belgrano@bodegontano.demo` | `/salon`  |
 
 Con `NEXT_PUBLIC_DEMO_PASSWORD` definida al compilar la web, el login muestra botones para entrar con un clic como
 Administración, Caja, Mozo o Cocina. Esa contraseña queda en el código público de la página: es solo para la demo.
