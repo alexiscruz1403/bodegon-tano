@@ -22,6 +22,7 @@ import { useAreas } from '@/lib/floor';
 import { plural } from '@/lib/format';
 import { useCurrentBranch } from '@/lib/branch';
 import { useSession } from '@/lib/session';
+import { useOfflineTables } from '@/lib/offline-pages';
 import { useNow } from '@/lib/use-now';
 import { cn } from '@/lib/utils';
 
@@ -40,6 +41,7 @@ export function SalonView() {
   const branch = useCurrentBranch();
   const areas = useAreas(branch?.id, { live: true });
   const now = useNow(30_000);
+  useOfflineTables(areas.data);
   const [areaId, setAreaId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [onlyMine, setOnlyMine] = useState(user?.role === Role.WAITER);
@@ -215,7 +217,7 @@ export function SalonView() {
           </div>
         </div>
 
-        <aside className="self-start rounded-2xl bg-sunk/60 p-4 min-[901px]:sticky min-[901px]:top-4">
+        <aside className="self-start rounded-2xl bg-sunk/60 p-4 min-[901px]:sticky min-[901px]:top-[calc(16px+var(--banner-h))]">
           {selected ? (
             <TablePanel
               key={selected.id}

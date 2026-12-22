@@ -87,7 +87,7 @@ export class OrdersController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: OrderStatusDto,
   ): Promise<OrderDetail> {
-    return this.orders.changeStatus(user, id, dto.status, dto.note ?? null);
+    return this.orders.changeStatus(user, id, dto.status, dto.note ?? null, dto.agoSeconds);
   }
 
   @Post('orders/:id/cancel')
@@ -119,6 +119,6 @@ export class OrdersController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: PaymentDto,
   ): Promise<OrderDetail> {
-    return this.orders.registerPayment(user, id, dto.method);
+    return this.orders.registerPayment(user, id, dto.method, dto.agoSeconds);
   }
 }

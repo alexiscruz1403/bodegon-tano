@@ -14,13 +14,15 @@ import { ArrowLeftRight, Check, ChevronRight, Link2, Plus, UserRound, X } from '
 import Link from 'next/link';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { UnsentBadge } from '@/components/offline/unsent-badge';
 import { StatusBadge } from '@/components/orders/status-badge';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { ListSkeleton } from '@/components/ui/skeleton';
-import { ErrorBanner, errorMessage } from '@/components/ui/states';
+import { ErrorBanner, errorMessage, savedMessage } from '@/components/ui/states';
 import { useAssignWaiter, useCurrentSession, useSetTableStatus, useWaiters } from '@/lib/floor';
 import { formatMoney, plural } from '@/lib/format';
+import { useOnline } from '@/lib/connectivity';
 import { useChangeStatus } from '@/lib/orders';
 import { CloseTableDialog, type FloorUser, OpenTableDialog, TransferSheet } from './table-dialogs';
 import { STATUS_LABEL, minutesSince } from './table-tile';
@@ -59,6 +61,7 @@ export function TablePanel({
   const session = useCurrentSession(table.id, occupied);
   const setStatus = useSetTableStatus();
   const assign = useAssignWaiter();
+  const online = useOnline();
   const canOperate = canOperateTable(user, ownership(table));
   const waiter = table.session?.waiter ?? table.assignedWaiter;
   const canTake =
@@ -123,6 +126,12 @@ export function TablePanel({
         </p>
       )}
 
+      {!online && canOperate && (
+        <p className="rounded-lg bg-sunk px-3 py-2 text-sm text-mute">
+          Abrir, reservar, transferir y cerrar la mesa necesitan conexión.
+        </p>
+      )}
+
       {occupied ? (
         session.isPending ? (
           <ListSkeleton rows={2} />
@@ -144,11 +153,15 @@ export function TablePanel({
                   </Link>
                 </Button>
                 <div className="grid grid-cols-2 gap-2">
-                  <Button variant="secondary" onClick={() => setDialog('transfer')}>
+                  <Button
+                    variant="secondary"
+                    disabled={!online}
+                    onClick={() => setDialog('transfer')}
+                  >
                     <ArrowLeftRight aria-hidden />
                     Transferir
                   </Button>
-                  <Button variant="secondary" onClick={() => setDialog('close')}>
+                  <Button variant="secondary" disabled={!online} onClick={() => setDialog('close')}>
                     <X aria-hidden />
                     Cerrar mesa
                   </Button>
@@ -174,13 +187,13 @@ export function TablePanel({
       ) : (
         canOperate && (
           <div className="grid gap-2">
-            <Button size="lg" onClick={() => setDialog('open')}>
+            <Button size="lg" disabled={!online} onClick={() => setDialog('open')}>
               {table.status === TableStatus.RESERVED ? 'Abrir mesa (llegaron)' : 'Abrir mesa'}
             </Button>
             {table.status === TableStatus.RESERVED ? (
               <Button
                 variant="secondary"
-                disabled={setStatus.isPending}
+                disabled={!online || setStatus.isPending}
                 onClick={() => reserve('AVAILABLE')}
               >
                 Quitar reserva
@@ -188,7 +201,7 @@ export function TablePanel({
             ) : (
               <Button
                 variant="secondary"
-                disabled={setStatus.isPending}
+                disabled={!online || setStatus.isPending}
                 onClick={() => reserve('RESERVED')}
               >
                 Marcar reservada
@@ -204,7 +217,7 @@ export function TablePanel({
       )}
 
       {canTake && (
-        <Button variant="outline" disabled={assign.isPending} onClick={take}>
+        <Button variant="outline" disabled={!online || assign.isPending} onClick={take}>
           Tomar esta mesa
         </Button>
       )}
@@ -238,13 +251,15 @@ function SessionOrders({ orders, canOperate }: { orders: OrderSummary[]; canOper
   }
   const act = (o: OrderSummary, status: 'CONFIRMED' | 'DELIVERED') =>
     change.mutate(
-      { id: o.id, status },
+      { id: o.id, orderNumber: o.orderNumber, status },
       {
-        onSuccess: () =>
+        onSuccess: (sent) =>
           toast.success(
-            status === 'DELIVERED'
-              ? `Pedido #${o.orderNumber} entregado`
-              : `Pedido #${o.orderNumber} confirmado`,
+            !sent
+              ? savedMessage(o.orderNumber)
+              : status === 'DELIVERED'
+                ? `Pedido #${o.orderNumber} entregado`
+                : `Pedido #${o.orderNumber} confirmado`,
           ),
         onError: (e) => toast.error(errorMessage(e)),
       },
@@ -257,6 +272,7 @@ function SessionOrders({ orders, canOperate }: { orders: OrderSummary[]; canOper
           <div className="flex items-center gap-2">
             <b className="font-semibold">#{o.orderNumber}</b>
             <StatusBadge status={o.status} />
+            <UnsentBadge orderId={o.id} />
             <span className="ml-auto text-sm tabular-nums">{formatMoney(o.total)}</span>
           </div>
           <div className="mt-1 flex items-center gap-2 text-sm text-mute">
@@ -301,6 +317,7 @@ function SessionOrders({ orders, canOperate }: { orders: OrderSummary[]; canOper
 function AssignWaiter({ table, branchId }: { table: DiningTable; branchId: string }) {
   const waiters = useWaiters(branchId);
   const assign = useAssignWaiter();
+  const online = useOnline();
   const current = table.session?.waiter?.id ?? table.assignedWaiter?.id ?? '';
   return (
     <div>
@@ -308,7 +325,7 @@ function AssignWaiter({ table, branchId }: { table: DiningTable; branchId: strin
       <select
         id={`waiter-${table.id}`}
         value={current}
-        disabled={assign.isPending}
+        disabled={!online || assign.isPending}
         onChange={(e) =>
           assign.mutate(
             { tableId: table.id, waiterId: e.target.value || null },

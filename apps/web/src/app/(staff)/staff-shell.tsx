@@ -28,9 +28,13 @@ import { InstallBanner } from '@/components/install/install-banner';
 import { InstallMenuButton } from '@/components/install/install-menu-button';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
+import { Dialog as ConfirmDialog, DialogContent, DialogFooter } from '@/components/ui/dialog';
 import { ShellSkeleton } from '@/components/ui/skeleton';
 import { appForRole } from '@/lib/app-manifest';
 import { useCurrentBranch, useSelectBranch } from '@/lib/branch';
+import { plural } from '@/lib/format';
+import { useOfflinePages } from '@/lib/offline-pages';
+import { useOutbox } from '@/lib/outbox/store';
 import { useStaffRealtime } from '@/lib/realtime';
 import { useLogout, useSession } from '@/lib/session';
 import { requestLeave } from '@/lib/unsaved';
@@ -82,6 +86,10 @@ export function StaffShell({ children }: { children: ReactNode }) {
   const selectBranch = useSelectBranch();
   const main = usePageFade(pathname);
   useStaffRealtime(Boolean(user));
+  useOfflinePages(user ?? undefined, branch?.id, pathname);
+  const { pending, review } = useOutbox(user?.id);
+  const unsent = pending.length + review.length;
+  const [confirmLogout, setConfirmLogout] = useState(false);
 
   useEffect(() => {
     if (!isPending && !user) {
@@ -171,7 +179,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
           size="sm"
           className="mt-1 w-full justify-start"
           disabled={logout.isPending}
-          onClick={() => requestLeave(onLogout)}
+          onClick={() => requestLeave(() => (unsent > 0 ? setConfirmLogout(true) : onLogout()))}
         >
           <LogOut aria-hidden />
           Salir
@@ -181,10 +189,27 @@ export function StaffShell({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div className="grid min-h-dvh grid-cols-1 grid-rows-[auto_minmax(0,1fr)] md:grid-cols-[232px_minmax(0,1fr)] md:grid-rows-1">
+    <div className="grid min-h-[calc(100dvh-var(--banner-h))] grid-cols-1 grid-rows-[auto_minmax(0,1fr)] md:grid-cols-[232px_minmax(0,1fr)] md:grid-rows-1">
       <AppHead app={app} />
+      <ConfirmDialog open={confirmLogout} onOpenChange={setConfirmLogout}>
+        <DialogContent
+          role="alertdialog"
+          title={`Tenés ${plural(unsent, 'cambio')} sin enviar`}
+          description="Si salís, se envían cuando vuelvas a entrar con tu usuario en este dispositivo."
+          hideClose
+        >
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setConfirmLogout(false)}>
+              Cancelar
+            </Button>
+            <Button variant="danger" disabled={logout.isPending} onClick={onLogout}>
+              Salir igual
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </ConfirmDialog>
       {/* Mobile: barra superior con el nombre de la sección y el menú en un panel lateral. */}
-      <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-panel/95 px-2 backdrop-blur md:hidden">
+      <header className="sticky top-[var(--banner-h)] z-30 flex h-14 items-center gap-2 border-b bg-panel/95 px-2 backdrop-blur md:hidden">
         <Dialog.Root open={menuOpen} onOpenChange={setMenuOpen}>
           <Dialog.Trigger asChild>
             <Button variant="ghost" size="icon" aria-label="Abrir menú">
@@ -222,7 +247,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
 
       <nav
         aria-label="Secciones"
-        className="sticky top-0 hidden h-dvh flex-col gap-1 border-r bg-panel p-3 md:flex"
+        className="sticky top-[var(--banner-h)] hidden h-[calc(100dvh-var(--banner-h))] flex-col gap-1 overflow-y-auto border-r bg-panel p-3 md:flex"
       >
         {nav()}
       </nav>

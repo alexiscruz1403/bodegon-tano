@@ -9,7 +9,7 @@ import {
 } from '@gastro/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { Check, CircleAlert, PackageCheck, SearchX, WifiOff } from 'lucide-react';
+import { Check, CircleAlert, PackageCheck, SearchX } from 'lucide-react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { AppHead } from '@/components/install/app-head';
@@ -22,6 +22,7 @@ import { DetailSkeleton } from '@/components/ui/skeleton';
 import { errorMessage } from '@/components/ui/states';
 import { ApiRequestError } from '@/lib/api-client';
 import { branchApp } from '@/lib/app-manifest';
+import { useOnline } from '@/lib/connectivity';
 import { formatMoney, formatTime } from '@/lib/format';
 import { orderKeys, useCancelTracking, useTracking } from '@/lib/orders';
 import { usePublicRoom } from '@/lib/realtime';
@@ -45,7 +46,7 @@ function steps(order: PublicOrder) {
 }
 
 export function TrackingView({ token }: { token: string }) {
-  const { data: order, error, isPending, isError } = useTracking(token);
+  const { data: order, error, isPending } = useTracking(token);
   const cancel = useCancelTracking(token);
   const qc = useQueryClient();
   const refresh = () => void qc.invalidateQueries({ queryKey: orderKeys.tracking(token) });
@@ -56,7 +57,7 @@ export function TrackingView({ token }: { token: string }) {
     { [RealtimeEvent.ORDER_STATUS_CHANGED]: refresh },
     refresh,
   );
-  const offline = isError || (live && realtime.offlineSince !== null);
+  const online = useOnline();
   const now = useMinuteClock();
 
   if (isPending) {
@@ -114,21 +115,11 @@ export function TrackingView({ token }: { token: string }) {
           </span>
           {!cancelled && order.status !== 'DELIVERED' && (
             <p className="mt-2 text-xs text-ok" aria-live="polite">
-              {offline ? '' : realtime.connected ? 'En vivo' : ''}
+              {online && realtime.connected ? 'En vivo' : ''}
             </p>
           )}
         </div>
       </header>
-
-      {offline && (
-        <p
-          role="status"
-          className="mt-4 flex items-center gap-2 rounded-md bg-sunk px-3 py-2 text-sm text-mute"
-        >
-          <WifiOff className="size-4" aria-hidden />
-          Sin conexión. Reintentando…
-        </p>
-      )}
 
       {!order.table && !cancelled && (
         <section className="mt-5 rounded-xl bg-sunk p-4 text-center">
@@ -259,7 +250,7 @@ export function TrackingView({ token }: { token: string }) {
         <div className="mt-6 text-center">
           <HoldButton
             duration={1200}
-            disabled={cancel.isPending}
+            disabled={!online || cancel.isPending}
             onComplete={() =>
               cancel.mutate(undefined, {
                 onSuccess: () => toast.success('Cancelaste el pedido'),
@@ -269,7 +260,11 @@ export function TrackingView({ token }: { token: string }) {
           >
             Mantené para cancelar el pedido
           </HoldButton>
-          <p className="mt-2 text-xs text-mute">Podés cancelarlo hasta que el local lo confirme.</p>
+          <p className="mt-2 text-xs text-mute">
+            {online
+              ? 'Podés cancelarlo hasta que el local lo confirme.'
+              : 'Para cancelarlo necesitás conexión.'}
+          </p>
         </div>
       )}
 

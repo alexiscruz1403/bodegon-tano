@@ -120,7 +120,15 @@ export type StaffOrderInputParsed = z.output<typeof staffOrderInputSchema>;
 export const orderItemsUpdateSchema = z.object({ items: itemsSchema });
 export type OrderItemsUpdate = z.input<typeof orderItemsUpdateSchema>;
 
+/**
+ * Hace cuántos segundos pasó de verdad un cambio que se hizo sin conexión y se envía después. Es
+ * relativo para no depender del reloj del dispositivo. Sin el campo, el cambio es de ahora.
+ */
+export const MAX_AGO_SECONDS = 86_400;
+const agoSeconds = z.number().int().min(0).max(MAX_AGO_SECONDS).optional();
+
 export const orderStatusChangeSchema = z.object({
+  agoSeconds,
   status: orderStatusSchema,
   note: optionalText(200),
 });
@@ -161,18 +169,20 @@ export type OrderListQueryParsed = z.output<typeof orderListQuerySchema>;
 
 /** Atajo de cocina: solo empezar o terminar (SPEC §9.8). */
 export const kitchenStatusSchema = z.object({
+  agoSeconds,
   status: z.enum([OrderStatus.PREPARING, OrderStatus.READY]),
 });
 export type KitchenStatusInput = z.infer<typeof kitchenStatusSchema>;
 
 /** Estado por ítem en cocina (RF-KIT-04, E2). `PENDING` deshace un toque equivocado. */
 export const itemStatusInputSchema = z.object({
+  agoSeconds,
   status: z.enum([ItemStatus.PENDING, ItemStatus.PREPARING, ItemStatus.READY]),
 });
 export type ItemStatusInput = z.infer<typeof itemStatusInputSchema>;
 
 /** Registro de cobro manual, sin pasarela (RF-ORD-10). */
-export const paymentInputSchema = z.object({ method: paymentMethodSchema });
+export const paymentInputSchema = z.object({ agoSeconds, method: paymentMethodSchema });
 export type PaymentInput = z.infer<typeof paymentInputSchema>;
 
 const PICKUP_CODE_RE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$/;

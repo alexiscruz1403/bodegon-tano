@@ -1,4 +1,8 @@
-import { type ComponentProps, type ReactNode } from 'react';
+'use client';
+
+import { WifiOff } from 'lucide-react';
+import { type ComponentProps, type ReactNode, useEffect, useState } from 'react';
+import { useOnline } from '@/lib/connectivity';
 import { cn } from '@/lib/utils';
 
 /** Bloque gris con la forma de lo que va a aparecer. */
@@ -12,16 +16,49 @@ export function Skeleton({ className, ...props }: ComponentProps<'span'>) {
   );
 }
 
-/** Contenedor accesible. Aparece con un instante de demora: si carga rápido, no parpadea. */
+/** Lo que tardan en leerse los datos guardados en el dispositivo. */
+const SAVED_DATA_MS = 800;
+
+/** Sin conexión y sin nada guardado para mostrar: no tiene sentido seguir "cargando". */
+function useNoSavedData(): boolean {
+  const online = useOnline();
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    if (online) return;
+    const id = setTimeout(() => setWaited(true), SAVED_DATA_MS);
+    return () => {
+      clearTimeout(id);
+      setWaited(false);
+    };
+  }, [online]);
+  return !online && waited;
+}
+
+/**
+ * Contenedor accesible. Aparece con un instante de demora: si carga rápido, no parpadea. Sin
+ * conexión avisa que no hay datos, salvo que `keep` pida mantener la forma.
+ */
 export function SkeletonGroup({
   className,
   label = 'Cargando',
+  keep = false,
   children,
 }: {
   className?: string;
   label?: string;
+  keep?: boolean;
   children: ReactNode;
 }) {
+  const noData = useNoSavedData();
+  if (noData && !keep) {
+    return (
+      <div role="status" className="grid place-items-center px-4 py-16 text-center">
+        <WifiOff className="mb-3 size-6 opacity-70" aria-hidden />
+        <p className="font-semibold">Esta pantalla no tiene datos guardados</p>
+        <p className="mt-1 text-sm opacity-70">Se carga sola cuando vuelva la conexión.</p>
+      </div>
+    );
+  }
   return (
     <div
       role="status"
@@ -209,7 +246,10 @@ export function TicketsSkeleton({ count = 4 }: { count?: number }) {
 /** Panel completo mientras se recupera la sesión: menú lateral y contenido. */
 export function ShellSkeleton() {
   return (
-    <SkeletonGroup className="grid min-h-dvh grid-cols-1 grid-rows-[auto_minmax(0,1fr)] md:grid-cols-[232px_minmax(0,1fr)] md:grid-rows-1">
+    <SkeletonGroup
+      keep
+      className="grid min-h-[calc(100dvh-var(--banner-h))] grid-cols-1 grid-rows-[auto_minmax(0,1fr)] md:grid-cols-[232px_minmax(0,1fr)] md:grid-rows-1"
+    >
       <div className="flex h-14 items-center gap-3 border-b bg-panel px-4 md:hidden">
         <Skeleton className="size-6" />
         <Skeleton className="h-4 w-28" />

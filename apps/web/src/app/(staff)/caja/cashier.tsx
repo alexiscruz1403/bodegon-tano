@@ -8,7 +8,7 @@ import {
 } from '@gastro/shared';
 import { Plus, QrCode, Receipt } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { OrderPanel, orderWho } from '@/components/orders/order-panel';
@@ -21,7 +21,8 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { DetailSkeleton, ListSkeleton } from '@/components/ui/skeleton';
 import { EmptyState, ErrorBanner } from '@/components/ui/states';
 import { formatAgo, formatMoney } from '@/lib/format';
-import { useBranchOrders, useOrder } from '@/lib/orders';
+import { UnsentBadge } from '@/components/offline/unsent-badge';
+import { useBranchOrders, useOrder, useSavedDetails } from '@/lib/orders';
 import { LiveIndicator } from '@/components/ui/live-indicator';
 import { useCurrentBranch } from '@/lib/branch';
 import { useSession } from '@/lib/session';
@@ -29,7 +30,9 @@ import { useMediaQuery } from '@/lib/use-media-query';
 import { cn } from '@/lib/utils';
 
 /** Entregado en el salón pero sin cobrar: sigue en caja hasta que se cobre. */
-const toCharge = (o: OrderSummary) => o.status === 'DELIVERED' && o.paymentStatus === 'UNPAID';
+const toCharge = (o: OrderSummary) =>
+  o.type === 'DINE_IN' && o.status === 'DELIVERED' && o.paymentStatus === 'UNPAID';
+const isOpen = (o: OrderSummary) => ACTIVE_ORDER_STATUSES.includes(o.status) || toCharge(o);
 const inStatus =
   (...statuses: OrderStatus[]) =>
   (o: OrderSummary) =>
@@ -55,7 +58,6 @@ const TO_CHARGE_QUERY = {
 export function Cashier() {
   const { data: user } = useSession();
   const branch = useCurrentBranch();
-  const router = useRouter();
   const params = useSearchParams();
   const selectedId = params.get('pedido');
   const [filter, setFilter] = useState(FILTERS[0]!.id);
@@ -66,14 +68,22 @@ export function Cashier() {
   const charge = useBranchOrders(branch?.id, TO_CHARGE_QUERY, { live: true });
   const orders = useMemo(() => list.data?.data ?? [], [list.data]);
   // Los de mesa entregados y sin cobrar van al final: primero lo que todavía está en curso.
-  const all = useMemo(() => [...orders, ...(charge.data?.data ?? [])], [orders, charge.data]);
+  // Con cambios sin enviar, un pedido entregado o cobrado puede seguir en la lista que mandó el
+  // servidor: se ubica por su estado.
+  const all = useMemo(() => {
+    const byId = new Map([...orders, ...(charge.data?.data ?? [])].map((o) => [o.id, o]));
+    const open = [...byId.values()].filter(isOpen);
+    return [...open.filter((o) => !toCharge(o)), ...open.filter(toCharge)];
+  }, [orders, charge.data]);
+  useSavedDetails(all);
   const visible = all.filter(FILTERS.find((f) => f.id === filter)!.match);
   const selected = useOrder(selectedId, { live: true });
   // En pantallas chicas el detalle se abre en un panel en lugar de ir debajo de la lista.
   const wide = useMediaQuery('(min-width: 1280px)', true);
 
+  // Sin pasar por el router: elegir un pedido no necesita al servidor.
   const select = (id: string | null) =>
-    router.replace(id ? `/caja?pedido=${id}` : '/caja', { scroll: false });
+    window.history.replaceState(null, '', id ? `/caja?pedido=${id}` : '/caja');
 
   // Aviso de pedidos nuevos: llegan por socket (o por el refresco si el socket está caído).
   const known = useRef<Set<string> | null>(null);
@@ -200,7 +210,7 @@ export function Cashier() {
         </div>
 
         {wide && (
-          <aside className="sticky top-4 self-start rounded-xl bg-panel p-5 shadow-mise">
+          <aside className="sticky top-[calc(16px+var(--banner-h))] self-start rounded-xl bg-panel p-5 shadow-mise">
             {!selectedId ? (
               <p className="py-10 text-center text-sm text-mute">
                 Elegí un pedido para ver el detalle.
@@ -252,6 +262,7 @@ function OrderRow({
         </span>
         <span className="grid justify-items-end gap-1">
           <StatusBadge status={o.status} />
+          <UnsentBadge orderId={o.id} />
           {toCharge(o) && <span className="text-xs font-semibold text-warn">Sin cobrar</span>}
         </span>
       </button>

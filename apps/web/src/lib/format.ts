@@ -63,12 +63,12 @@ const dayMonth = new Intl.DateTimeFormat('en-GB', {
 });
 
 /** "21:40" en hora de Buenos Aires. */
-export function formatTime(iso: string): string {
+export function formatTime(iso: string | number): string {
   return time.format(new Date(iso));
 }
 
 /** "04/12 21:40": fecha absoluta para el historial. */
-export function formatDateTime(iso: string): string {
+export function formatDateTime(iso: string | number): string {
   const d = new Date(iso);
   return `${dayMonth.format(d)} ${time.format(d)}`;
 }

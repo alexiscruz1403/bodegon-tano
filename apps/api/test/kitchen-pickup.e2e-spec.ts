@@ -127,6 +127,65 @@ describe('cocina y retiro (e2e)', () => {
       expect((list.body as KitchenOrder[]).some((o) => o.id === id)).toBe(false);
     });
 
+    it('los cambios hechos sin conexión conservan su hora real', async () => {
+      const id = await idOf(await takeaway());
+      const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000);
+      await ctx.prisma.order.update({
+        where: { id },
+        data: {
+          createdAt: minutesAgo(30),
+          statusHistory: { updateMany: { where: {}, data: { createdAt: minutesAgo(30) } } },
+        },
+      });
+      const near = (iso: string | null, minutes: number) =>
+        expect(Math.abs(new Date(iso!).getTime() - minutesAgo(minutes).getTime())).toBeLessThan(
+          5_000,
+        );
+      const kitchen = (status: string, agoSeconds?: number) =>
+        ctx.http
+          .patch(`/api/v1/kitchen/orders/${id}/status`)
+          .set(s.as.COOK)
+          .send({ status, agoSeconds });
+
+      const confirmed = await ctx.http
+        .patch(`/api/v1/orders/${id}/status`)
+        .set(s.as.CASHIER)
+        .send({ status: 'CONFIRMED', agoSeconds: 20 * 60 })
+        .expect(200);
+      near((confirmed.body as OrderDetail).confirmedAt, 20);
+      const list = await ctx.http
+        .get(`/api/v1/branches/${s.branchId}/kitchen/orders`)
+        .set(s.as.COOK)
+        .expect(200);
+      const card = (list.body as KitchenOrder[]).find((o) => o.id === id)!;
+      // Confirmar tarde no es modificar.
+      expect(card.modified).toBe(false);
+
+      await kitchen('PREPARING', -1).expect(400);
+      await kitchen('PREPARING', 86_401).expect(400);
+      // Anterior a la confirmación: se ajusta al último paso.
+      const started = await kitchen('PREPARING', 60 * 60).expect(200);
+      expect((started.body as OrderDetail).preparingAt).toBe(
+        (started.body as OrderDetail).confirmedAt,
+      );
+      const item = (started.body as OrderDetail).items[0]!;
+      const ready = await ctx.http
+        .patch(`/api/v1/kitchen/order-items/${item.id}/status`)
+        .set(s.as.COOK)
+        .send({ status: 'READY', agoSeconds: 8 * 60 })
+        .expect(200);
+      expect((ready.body as OrderDetail).status).toBe('READY');
+      near((ready.body as OrderDetail).readyAt, 8);
+      near((ready.body as OrderDetail).history.at(-1)!.createdAt, 8);
+
+      const paid = await ctx.http
+        .post(`/api/v1/orders/${id}/payment`)
+        .set(s.as.CASHIER)
+        .send({ method: 'CASH', agoSeconds: 5 * 60 })
+        .expect(200);
+      near((paid.body as OrderDetail).paidAt, 5);
+    });
+
     it('marca como modificado un pedido confirmado al que le cambiaron los ítems', async () => {
       const order = await takeaway();
       const id = await idOf(order);

@@ -39,8 +39,10 @@ código. Nada se recarga: todo llega por socket.
 - **Administración**: carta, sucursales, salones con editor visual del plano (arrastrar, forma, tamaño,
   rotación y capacidad), QR por mesa, usuarios y roles.
 - **Apps instalables (PWA)**: una por rol (Administración, Caja, Salón y Cocina) y una por sucursal para el
-  cliente, con un banner para instalarlas. Requieren HTTPS y conexión. En iPhone y iPad el banner muestra los
+  cliente, con un banner para instalarlas. Requieren HTTPS. En iPhone y iPad el banner muestra los
   pasos, porque iOS no permite abrir la instalación desde un botón.
+- **Uso sin conexión**: las pantallas abren con lo último guardado, un aviso muestra el corte y los cambios de
+  la cocina y la caja se envían solos al volver.
 
 ## Arquitectura
 
@@ -106,6 +108,25 @@ Socket.IO en el namespace `/realtime` (path `/socket.io`, mismo origen que la we
   reconecta solo.
 - La web usa los eventos para invalidar las consultas de React Query. Si el socket se corta, aparece un
   aviso, se vuelve a polling y al reconectar se refresca todo.
+
+## Sin conexión
+
+| Sin conexión                                                 | Qué pasa                                             |
+| ------------------------------------------------------------ | ---------------------------------------------------- |
+| Ver, recargar o reabrir pantallas ya usadas                  | Funciona con lo último guardado                      |
+| Cambiar estados en cocina, confirmar, entregar y cobrar      | Queda en cola y se envía al volver                   |
+| Pedido nuevo (personal o cliente)                            | Se bloquea; el ticket, el carrito y los datos quedan |
+| Mesas, cancelar, modificar ítems, entregar por código, admin | Necesita conexión                                    |
+
+- El estado sale de `/api/v1/health`, no solo del navegador: una red sin salida al servidor también es "sin
+  conexión".
+- Las pantallas las guarda el service worker (`public/sw.js`, solo en el build de producción); los datos
+  operativos, IndexedDB por 24 horas y hasta que la persona sale. Los tokens nunca se guardan.
+- La cola (`lib/outbox`) envía en orden, desde una sola pestaña y con la hora real de cada cambio. Si el
+  servidor rechaza uno, consulta el pedido: si ya está así lo da por hecho; si no, gana el servidor y el cambio
+  queda para revisar.
+- Tampoco salen solos los cambios de más de 30 minutos ni los cobros cuyo total cambió: piden "Enviar igual" o
+  "Descartar".
 
 ## Estructura
 

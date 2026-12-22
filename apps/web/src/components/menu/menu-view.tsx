@@ -17,6 +17,7 @@ import { ThemeCycleButton } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
 import { RefreshButton } from '@/components/ui/refresh-button';
 import { APP_LAUNCH_PARAM, branchApp } from '@/lib/app-manifest';
+import { saveForOffline } from '@/lib/install';
 import { formatCents } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import {
@@ -65,6 +66,8 @@ export function MenuView({ menu, table }: { menu: PublicMenu; table?: CartTable 
   const closed = !menu.branch.isOpen;
   const noTakeaway = !currentTable && !menu.branch.acceptsTakeaway;
   const app = branchApp(menu);
+  const checkout = `/r/${menu.restaurant.slug}/${menu.branch.slug}/checkout`;
+  useEffect(() => saveForOffline([checkout]), [checkout]);
   const blocked = closed || noTakeaway;
 
   return (
@@ -269,7 +272,7 @@ function CategoryNav({
       <nav
         ref={nav}
         aria-label="Categorías"
-        className="sticky top-0 z-20 flex gap-1 overflow-x-auto bg-panel/95 px-3.5 py-2 backdrop-blur [scrollbar-width:none]"
+        className="sticky top-[var(--banner-h)] z-20 flex gap-1 overflow-x-auto bg-panel/95 px-3.5 py-2 backdrop-blur [scrollbar-width:none]"
       >
         {menu.categories.map((c) => (
           <button

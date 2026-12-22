@@ -2,6 +2,7 @@
 
 import { ITEM_STATUS_LABEL, type ItemStatus, type KitchenOrder } from '@gastro/shared';
 import { Check, Loader2 } from 'lucide-react';
+import { useIsUnsent } from '@/components/offline/unsent-badge';
 import { formatClock } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -27,6 +28,7 @@ const NEXT_ITEM_STATUS: Record<ItemStatus, ItemStatus> = {
 };
 
 export function KitchenTicket({ order, elapsed, shortcut, pending, onAction, onItem }: Props) {
+  const unsent = useIsUnsent(order.id);
   const queued = order.status === 'CONFIRMED';
   const late = elapsed > order.estimatedMinutes * 60;
   const isNew = queued && elapsed < NEW_FOR_SECONDS;
@@ -57,6 +59,7 @@ export function KitchenTicket({ order, elapsed, shortcut, pending, onAction, onI
         <b className="font-semibold text-k-ink">{who}</b>
         {order.waiter && <span>{order.waiter.fullName}</span>}
         <span className="ml-auto flex gap-1.5">
+          {unsent && <Flag className="bg-k-new-bg text-k-new">Sin enviar</Flag>}
           {isNew && <Flag className="bg-k-new-bg text-k-new">Nuevo</Flag>}
           {order.modified && <Flag className="bg-k-mod-bg text-k-mod">Modificado</Flag>}
           {late && <Flag className="bg-k-late-bg text-k-late">Demorado</Flag>}
