@@ -468,6 +468,7 @@ export class OrdersService {
     id: string,
     to: OrderStatus,
     note: string | null,
+    agoSeconds?: number,
   ): Promise<OrderDetail> {
     if (to === OrderStatus.CANCELLED) {
       throw new BadRequestException('Para cancelar usá la acción "Cancelar" con un motivo.');
@@ -479,7 +480,11 @@ export class OrdersService {
     }
     if (to === OrderStatus.CONFIRMED) await this.assertWaiterTable(user, order.tableId);
     await this.prisma.$transaction(async (tx) => {
-      await this.transition(tx, order.id, order.status, to, { changedById: user.sub, note });
+      await this.transition(tx, order.id, order.status, to, {
+        changedById: user.sub,
+        note,
+        at: occurredAt(order, agoSeconds),
+      });
       // Terminar el pedido entero da por listos todos sus ítems.
       if (to === OrderStatus.READY) {
         await tx.orderItem.updateMany({
@@ -500,6 +505,7 @@ export class OrdersService {
     user: RequestUser,
     itemId: string,
     status: ItemStatus,
+    agoSeconds?: number,
   ): Promise<OrderDetail> {
     const item = await this.prisma.orderItem.findFirst({
       where: { id: itemId, order: { branch: { restaurantId: user.restaurantId } } },
@@ -513,6 +519,7 @@ export class OrdersService {
       );
     }
 
+    const at = occurredAt(order, agoSeconds);
     const next = await this.prisma.$transaction(async (tx) => {
       await tx.orderItem.update({ where: { id: itemId }, data: { status } });
       const items = await tx.orderItem.findMany({
@@ -524,15 +531,18 @@ export class OrdersService {
         // Todo listo sin haber empezado: se registra el paso por preparación.
         await this.transition(tx, order.id, order.status, OrderStatus.PREPARING, {
           changedById: user.sub,
+          at,
           note: null,
         });
         await this.transition(tx, order.id, OrderStatus.PREPARING, to, {
           changedById: user.sub,
+          at,
           note: null,
         });
       } else if (to && to !== order.status) {
         await this.transition(tx, order.id, order.status, to, {
           changedById: user.sub,
+          at,
           note: null,
         });
       }
@@ -549,6 +559,7 @@ export class OrdersService {
     user: RequestUser,
     id: string,
     method: PaymentMethod,
+    agoSeconds?: number,
   ): Promise<OrderDetail> {
     const order = await this.findForUpdate(user, id);
     if (order.status === OrderStatus.CANCELLED) {
@@ -560,7 +571,7 @@ export class OrdersService {
       data: {
         paymentStatus: PaymentStatus.PAID,
         paymentMethod: method,
-        paidAt: new Date(),
+        paidAt: occurredAt(order, agoSeconds) ?? new Date(),
         updatedAt: order.updatedAt,
       },
     });
@@ -633,6 +644,11 @@ export class OrdersService {
         trackingToken: true,
         tableId: true,
         updatedAt: true,
+        createdAt: true,
+        confirmedAt: true,
+        preparingAt: true,
+        readyAt: true,
+        deliveredAt: true,
       },
     });
     if (!order) throw new NotFoundException(ORDER_NOT_FOUND);
@@ -659,13 +675,21 @@ export class OrdersService {
     opts: {
       changedById: string | null;
       note: string | null;
+      /** Cuándo pasó de verdad, si se hizo sin conexión. Por defecto, ahora. */
+      at?: Date;
       data?: Prisma.OrderUpdateManyMutationInput;
     },
   ): Promise<void> {
     const field = statusTimestampField(to);
     const { count } = await tx.order.updateMany({
       where: { id: orderId, status: from },
-      data: { status: to, ...(field ? { [field]: new Date() } : {}), ...opts.data },
+      data: {
+        status: to,
+        ...(field ? { [field]: opts.at ?? new Date() } : {}),
+        // La cocina compara `updatedAt` con `confirmedAt` para detectar ítems modificados.
+        ...(opts.at && to === OrderStatus.CONFIRMED ? { updatedAt: opts.at } : {}),
+        ...opts.data,
+      },
     });
     if (count === 0) throw new ConflictException(STALE_ORDER);
     await tx.orderStatusHistory.create({
@@ -675,6 +699,7 @@ export class OrdersService {
         toStatus: to,
         changedById: opts.changedById,
         note: opts.note,
+        ...(opts.at ? { createdAt: opts.at } : {}),
       },
     });
   }
@@ -831,6 +856,27 @@ export class OrdersService {
 }
 
 // ── Mapeos ──────────────────────────────────────────────────────────────
+
+/**
+ * Hora real de un cambio que se hizo sin conexión, nunca anterior al último paso del pedido.
+ * `undefined` si el cambio es de ahora.
+ */
+function occurredAt(
+  order: Record<'createdAt', Date> &
+    Record<'confirmedAt' | 'preparingAt' | 'readyAt' | 'deliveredAt', Date | null>,
+  agoSeconds: number | undefined,
+): Date | undefined {
+  if (!agoSeconds) return undefined;
+  const steps = [
+    order.createdAt,
+    order.confirmedAt,
+    order.preparingAt,
+    order.readyAt,
+    order.deliveredAt,
+  ];
+  const last = Math.max(...steps.map((d) => d?.getTime() ?? 0));
+  return new Date(Math.min(Date.now(), Math.max(last, Date.now() - agoSeconds * 1000)));
+}
 
 function transitionError(from: OrderStatus, to: OrderStatus): ConflictException {
   return new ConflictException(

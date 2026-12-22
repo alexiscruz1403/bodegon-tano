@@ -30,7 +30,7 @@ export class KitchenController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: KitchenStatusDto,
   ): Promise<OrderDetail> {
-    return this.orders.changeStatus(user, id, dto.status, null);
+    return this.orders.changeStatus(user, id, dto.status, null, dto.agoSeconds);
   }
 
   /** Estado por ítem (E2). Si todos quedan listos, el pedido pasa a READY. */
@@ -40,6 +40,6 @@ export class KitchenController {
     @Param('itemId', ParseUUIDPipe) itemId: string,
     @Body() dto: ItemStatusDto,
   ): Promise<OrderDetail> {
-    return this.orders.changeItemStatus(user, itemId, dto.status);
+    return this.orders.changeItemStatus(user, itemId, dto.status, dto.agoSeconds);
   }
 }

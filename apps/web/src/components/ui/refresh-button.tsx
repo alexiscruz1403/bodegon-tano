@@ -4,6 +4,7 @@ import { type QueryKey, useQueryClient } from '@tanstack/react-query';
 import { RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { checkConnection, isOnline } from '@/lib/connectivity';
 import { cn } from '@/lib/utils';
 import { Button, type ButtonProps } from './button';
 
@@ -27,6 +28,11 @@ export function RefreshButton({
 
   const refresh = async () => {
     setBusy(true);
+    if (!isOnline() && !(await checkConnection())) {
+      toast.error('Sin conexión. Se actualiza solo cuando vuelva.');
+      setBusy(false);
+      return;
+    }
     const spin = new Promise((resolve) => setTimeout(resolve, MIN_SPIN_MS));
     try {
       await Promise.all([

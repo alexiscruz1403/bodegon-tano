@@ -1,7 +1,7 @@
 'use client';
 
 import { type KitchenOrder } from '@gastro/shared';
-import { ChefHat, Maximize, Minimize, ToggleRight, Volume2, VolumeX, WifiOff } from 'lucide-react';
+import { ChefHat, Maximize, Minimize, ToggleRight, Volume2, VolumeX } from 'lucide-react';
 import Link from 'next/link';
 import {
   type ComponentProps,
@@ -32,14 +32,12 @@ const FILTERS: { id: Filter; label: string }[] = [
 ];
 
 const SOUND_KEY = 'gastro.kds.sound';
-/** Un corte breve no merece la franja: el socket reconecta solo. */
-const OFFLINE_GRACE_MS = 3_000;
 
 /** Pantalla de cocina (RF-KIT-01..06): tablet, manos ocupadas, botones grandes. */
 export function Kitchen() {
   const branch = useCurrentBranch();
   const query = useKitchenOrders(branch?.id);
-  const change = useKitchenStatus(branch?.id);
+  const change = useKitchenStatus();
   const itemStatus = useItemStatus(branch?.id);
   const realtime = useRealtimeStatus('staff');
   const [filter, setFilter] = useState<Filter>('all');
@@ -71,7 +69,11 @@ export function Kitchen() {
     (o: KitchenOrder) => {
       if (change.isPending) return;
       change.mutate(
-        { id: o.id, status: o.status === 'CONFIRMED' ? 'PREPARING' : 'READY' },
+        {
+          id: o.id,
+          orderNumber: o.orderNumber,
+          status: o.status === 'CONFIRMED' ? 'PREPARING' : 'READY',
+        },
         { onError: (err) => toast.error(errorMessage(err)) },
       );
     },
@@ -99,25 +101,11 @@ export function Kitchen() {
     return () => window.removeEventListener('keydown', onKey);
   }, [act]);
 
-  const offlineFor =
-    realtime.offlineSince && now - realtime.offlineSince > OFFLINE_GRACE_MS
-      ? Math.floor((now - realtime.offlineSince) / 1000)
-      : null;
-
   return (
     <div
-      className="flex min-h-[calc(100dvh-56px)] grow flex-col bg-k-bg text-k-ink md:min-h-dvh"
+      className="flex min-h-[calc(100dvh-56px-var(--banner-h))] grow flex-col bg-k-bg text-k-ink md:min-h-[calc(100dvh-var(--banner-h))]"
       onPointerDown={sound ? unlockSound : undefined}
     >
-      {offlineFor !== null && (
-        <div
-          role="status"
-          className="flex items-center gap-2.5 bg-k-new-bg px-4 py-2.5 text-sm font-semibold text-k-new"
-        >
-          <WifiOff className="size-4 shrink-0" aria-hidden />
-          Sin conexión desde hace {offlineFor} s. Reintentando… Los tiempos siguen contando.
-        </div>
-      )}
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2.5 bg-k-head px-4 py-3 shadow-[0_1px_0_var(--k-line)]">
         <h1 className="text-lg">Cocina</h1>
         <div
@@ -214,7 +202,7 @@ export function Kitchen() {
                 onAction={() => act(o)}
                 onItem={(itemId, status) =>
                   itemStatus.mutate(
-                    { orderId: o.id, itemId, status },
+                    { orderId: o.id, orderNumber: o.orderNumber, itemId, status },
                     { onError: (e) => toast.error(errorMessage(e)) },
                   )
                 }

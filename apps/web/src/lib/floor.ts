@@ -16,6 +16,9 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api-client';
 import { OPS_REFRESH_MS, useFallbackInterval } from './orders';
+import { applyToSession } from './outbox/overlay';
+import { useWithPending } from './outbox/store';
+import { useCurrentUser } from './session';
 
 /** Todo lo del salón cuelga de `['floor']`: los eventos del socket lo invalidan entero. */
 export const floorKeys = {
@@ -44,7 +47,9 @@ export function useAreas(
 /** Sesión abierta de la mesa. `null` si la mesa no está abierta. */
 export function useCurrentSession(tableId: string | undefined, enabled = true) {
   const refetchInterval = useFallbackInterval('staff', OPS_REFRESH_MS, enabled);
+  const select = useWithPending(useCurrentUser()?.id, applyToSession);
   return useQuery({
+    select,
     queryKey: floorKeys.session(tableId ?? '-'),
     queryFn: async () => {
       try {

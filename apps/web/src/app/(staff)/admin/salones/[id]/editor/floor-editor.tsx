@@ -366,7 +366,7 @@ function Editor({ area, areas }: { area: DiningArea; areas: DiningArea[] }) {
   // ── Vista ───────────────────────────────────────────────────────────────
 
   return (
-    <section className="enter flex min-h-[calc(100dvh-56px)] flex-1 flex-col md:min-h-dvh">
+    <section className="enter flex min-h-[calc(100dvh-56px-var(--banner-h))] flex-1 flex-col md:min-h-[calc(100dvh-var(--banner-h))]">
       <header className="flex flex-wrap items-center gap-3 px-4 pt-4 pb-3 md:px-6">
         <h1 className="text-2xl tracking-tight">Plano de {area.name}</h1>
         <span role="status" className={cn('text-sm', dirty ? 'font-medium text-acc' : 'text-mute')}>

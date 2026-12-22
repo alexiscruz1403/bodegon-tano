@@ -14,6 +14,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import { getAccessToken, refreshSession } from './api-client';
+import { useOnline } from './connectivity';
 
 /**
  * Tiempo real (SPEC §10). El socket solo avisa: los datos se vuelven a pedir por REST
@@ -66,6 +67,12 @@ class Channel {
     }, RELEASE_DELAY_MS);
   }
 
+  /** Al volver la conexión: no espera al próximo reintento del socket. */
+  reconnect(): void {
+    this.authRetries = 0;
+    if (this.socket && !this.socket.connected) this.socket.connect();
+  }
+
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
@@ -97,9 +104,13 @@ class Channel {
       // El servidor rechazó el token (vencido): se renueva y se reintenta a mano.
       if (err.message === 'unauthorized' && this.authRetries < MAX_AUTH_RETRIES) {
         this.authRetries++;
-        void refreshSession().then((session) => {
-          if (session && this.socket === socket) socket.connect();
-        });
+        void refreshSession().then(
+          (session) => {
+            if (session && this.socket === socket) socket.connect();
+          },
+          // Sin conexión: `reconnect()` lo retoma al volver.
+          () => undefined,
+        );
       }
     });
     return socket;
@@ -111,9 +122,17 @@ const channels: Record<ChannelKind, Channel> = {
   public: new Channel(false),
 };
 
+export function reconnectRealtime(): void {
+  channels.staff.reconnect();
+  channels.public.reconnect();
+}
+
 export function useRealtimeStatus(kind: ChannelKind): RealtimeStatus {
   const channel = channels[kind];
-  return useSyncExternalStore(channel.subscribe, channel.getStatus, () => INITIAL);
+  const online = useOnline();
+  const status = useSyncExternalStore(channel.subscribe, channel.getStatus, () => INITIAL);
+  // El socket tarda en notar un corte: sin conexión no hay nada en vivo.
+  return online ? status : { ...status, connected: false };
 }
 
 /** Llama a `onReconnect` cada vez que el socket vuelve después de haberse caído. */

@@ -30,6 +30,7 @@ import { FormSkeleton } from '@/components/ui/skeleton';
 import { errorMessage } from '@/components/ui/states';
 import { Textarea } from '@/components/ui/textarea';
 import { ApiRequestError } from '@/lib/api-client';
+import { useOnline } from '@/lib/connectivity';
 import { formatCents } from '@/lib/format';
 import { usePlaceOrder } from '@/lib/orders';
 import { useUnsavedGuard } from '@/lib/unsaved';
@@ -64,6 +65,7 @@ function Checkout({ menu }: { menu: PublicMenu }) {
   const cart = useCart(selectCart(branchId));
   const clear = useCart((s) => s.clear);
   const place = usePlaceOrder();
+  const online = useOnline();
   /** Líneas que el servidor rechazó (sin stock, cambió la carta): se muestran tachadas. */
   const [rejected, setRejected] = useState<Set<string>>(new Set());
   /** Pedido ya creado: el carrito se vacía, pero mostramos la transición y no "pedido vacío". */
@@ -102,6 +104,7 @@ function Checkout({ menu }: { menu: PublicMenu }) {
   });
 
   const submit = handleSubmit((values) => {
+    if (!online) return;
     place.mutate(
       {
         branchId,
@@ -317,13 +320,15 @@ function Checkout({ menu }: { menu: PublicMenu }) {
             type="submit"
             size="lg"
             className="w-full"
-            disabled={valid.length === 0 || place.isPending || closed}
+            disabled={valid.length === 0 || place.isPending || closed || !online}
           >
             {place.isPending
               ? 'Enviando…'
-              : table
-                ? 'Enviar pedido a la cocina'
-                : 'Hacer el pedido'}
+              : !online
+                ? 'Esperando conexión'
+                : table
+                  ? 'Enviar pedido a la cocina'
+                  : 'Hacer el pedido'}
           </Button>
         </form>
       )}

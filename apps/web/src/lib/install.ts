@@ -109,10 +109,18 @@ export function useInstall(app: InstallableApp) {
   return { mode, dismissed, install, dismiss };
 }
 
+/** Pide guardar pantallas para abrirlas sin conexión (ver public/sw.js). */
+export function saveForOffline(urls: readonly string[]): void {
+  if (process.env.NODE_ENV !== 'production' || !('serviceWorker' in navigator)) return;
+  void navigator.serviceWorker.ready.then((reg) => reg.active?.postMessage({ type: 'save', urls }));
+}
+
 /** Registra el service worker (solo en producción: en dev cachearía chunks que cambian). */
 export function useServiceWorker() {
   useEffect(() => {
     if (process.env.NODE_ENV !== 'production' || !('serviceWorker' in navigator)) return;
     void navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+    // La primera visita cargó antes de que el service worker pudiera guardarla.
+    saveForOffline([window.location.pathname]);
   }, []);
 }

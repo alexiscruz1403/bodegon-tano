@@ -7,6 +7,8 @@
  */
 :root {
   color-scheme: light dark;
+  /* Alto del aviso de conexión: lo fija ConnectionBanner mientras se ve. */
+  --banner-h: 0px;
   --bg: light-dark(#f7f6f4, #0f0f0f);
   --panel: light-dark(#ffffff, #181818);
   --sunk: light-dark(#efeeec, #141414);

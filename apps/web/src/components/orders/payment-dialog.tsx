@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { DialogClose, DialogContent, DialogFooter } from '@/components/ui/dialog';
-import { errorMessage } from '@/components/ui/states';
+import { errorMessage, savedMessage } from '@/components/ui/states';
 import { formatMoney } from '@/lib/format';
 import { useRegisterPayment } from '@/lib/orders';
 import { PaymentMethodPicker } from './payment-method';
@@ -36,10 +36,14 @@ export function PaymentDialog({ order, onDone }: { order: OrderDetail; onDone: (
           disabled={pay.isPending}
           onClick={() =>
             pay.mutate(
-              { id: order.id, method },
+              { id: order.id, orderNumber: order.orderNumber, total: order.total, method },
               {
-                onSuccess: () => {
-                  toast.success(`#${order.orderNumber}: cobro registrado`);
+                onSuccess: (sent) => {
+                  toast.success(
+                    sent
+                      ? `#${order.orderNumber}: cobro registrado`
+                      : savedMessage(order.orderNumber),
+                  );
                   onDone();
                 },
                 onError: (e) => toast.error(errorMessage(e)),

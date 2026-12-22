@@ -497,7 +497,7 @@ function Form({
           </p>
         </div>
 
-        <aside className="grid gap-3 lg:sticky lg:top-6">
+        <aside className="grid gap-3 lg:sticky lg:top-[calc(24px+var(--banner-h))]">
           <SectionTitle>Imagen</SectionTitle>
           <Controller
             control={control}

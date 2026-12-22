@@ -13,10 +13,12 @@ import {
 } from '@gastro/shared';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { UnsentBadge, useIsUnsent } from '@/components/offline/unsent-badge';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
-import { errorMessage } from '@/components/ui/states';
+import { errorMessage, savedMessage } from '@/components/ui/states';
 import { formatAgo, formatMoney, formatTime } from '@/lib/format';
+import { useOnline } from '@/lib/connectivity';
 import { useChangeStatus } from '@/lib/orders';
 import { requestLeave } from '@/lib/unsaved';
 import { CancelDialog } from './cancel-dialog';
@@ -40,6 +42,10 @@ export function orderWho(o: Pick<OrderDetail, 'table' | 'customerName' | 'type'>
 export function OrderPanel({ order, role }: { order: OrderDetail; role: Role }) {
   const [dialog, setDialog] = useState<'cancel' | 'edit' | 'pay' | null>(null);
   const change = useChangeStatus();
+  const online = useOnline();
+  const unsent = useIsUnsent(order.id);
+  /** Cancelar y modificar van directo al servidor. */
+  const blocked = !online || unsent;
   const next = nextStatusesFor(role, order.status);
   const canCancel = canCancelOrder(role, order.status);
   const canEdit = canEditOrderItems(role, order.status);
@@ -59,7 +65,10 @@ export function OrderPanel({ order, role }: { order: OrderDetail; role: Role }) 
             </span>
           </p>
         </div>
-        <StatusBadge status={order.status} />
+        <span className="grid justify-items-end gap-1">
+          <StatusBadge status={order.status} />
+          <UnsentBadge orderId={order.id} />
+        </span>
       </header>
 
       {!order.table && (
@@ -124,12 +133,12 @@ export function OrderPanel({ order, role }: { order: OrderDetail; role: Role }) 
       {(next.length > 0 || canCancel || canEdit || canPay) && (
         <div className="mt-5 flex flex-wrap gap-2">
           {canCancel && (
-            <Button variant="danger" onClick={() => setDialog('cancel')}>
+            <Button variant="danger" disabled={blocked} onClick={() => setDialog('cancel')}>
               Cancelar
             </Button>
           )}
           {canEdit && (
-            <Button variant="outline" onClick={() => setDialog('edit')}>
+            <Button variant="outline" disabled={blocked} onClick={() => setDialog('edit')}>
               Modificar ítems
             </Button>
           )}
@@ -145,11 +154,13 @@ export function OrderPanel({ order, role }: { order: OrderDetail; role: Role }) 
               disabled={change.isPending}
               onClick={() =>
                 change.mutate(
-                  { id: order.id, status },
+                  { id: order.id, orderNumber: order.orderNumber, status },
                   {
-                    onSuccess: () =>
+                    onSuccess: (sent) =>
                       toast.success(
-                        `#${order.orderNumber}: ${ACTION_LABEL[status]?.toLowerCase()}`,
+                        sent
+                          ? `#${order.orderNumber}: ${ACTION_LABEL[status]?.toLowerCase()}`
+                          : savedMessage(order.orderNumber),
                       ),
                     onError: (e) => toast.error(errorMessage(e)),
                   },
@@ -160,6 +171,11 @@ export function OrderPanel({ order, role }: { order: OrderDetail; role: Role }) 
             </Button>
           ))}
         </div>
+      )}
+      {!online && (canCancel || canEdit) && (
+        <p className="mt-3 text-[13px] text-mute">
+          {canEdit ? 'Cancelar y modificar necesitan' : 'Cancelar necesita'} conexión.
+        </p>
       )}
       {lockedForKitchen && (
         <p className="mt-3 text-[13px] text-mute">

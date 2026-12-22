@@ -4,7 +4,7 @@ import { type OrderItemIssue, type OrderType, customerNameSchema } from '@gastro
 import { ArrowLeft, ShoppingBag } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { priceLines } from '@/components/cart/cart-sheet';
 import { DraftLineList } from '@/components/orders/draft-line-list';
@@ -19,11 +19,13 @@ import { MenuSkeleton } from '@/components/ui/skeleton';
 import { ErrorBanner, errorMessage } from '@/components/ui/states';
 import { Textarea } from '@/components/ui/textarea';
 import { ApiRequestError } from '@/lib/api-client';
+import { useOnline } from '@/lib/connectivity';
 import { useAreas } from '@/lib/floor';
 import { formatCents } from '@/lib/format';
 import { useCreateStaffOrder, useStaffMenu } from '@/lib/orders';
 import { useCurrentBranch } from '@/lib/branch';
 import { useSession } from '@/lib/session';
+import { loadTicket, saveTicket, ticketKey } from '@/lib/ticket-draft';
 import { useUnsavedGuard } from '@/lib/unsaved';
 import { cn } from '@/lib/utils';
 import { cartTotals } from '@/stores/cart-store';
@@ -33,31 +35,44 @@ const TYPES: { value: OrderType; label: string }[] = [
   { value: 'TAKEAWAY', label: 'Para llevar' },
 ];
 
+interface Props {
+  table?: { id: string; label: string };
+  backHref?: string;
+}
+
 /**
  * Pedido de mostrador o de salón cargado por el personal: nace confirmado (RF-ORD-02). Con
  * `table`, la mesa viene fija (el mozo carga desde `/salon/mesa/[id]/nuevo`) y al terminar vuelve
  * a `backHref`.
  */
-export function CounterOrder({
-  table,
-  backHref = '/caja',
-}: {
-  table?: { id: string; label: string };
-  backHref?: string;
-} = {}) {
+export function CounterOrder(props: Props = {}) {
   const { data: user } = useSession();
   const branchId = useCurrentBranch()?.id;
+  if (!user || !branchId) return <MenuSkeleton />;
+  const key = ticketKey(user.id, branchId, props.table?.id);
+  return <Ticket key={key} draftKey={key} branchId={branchId} {...props} />;
+}
+
+function Ticket({
+  table,
+  backHref = '/caja',
+  branchId,
+  draftKey,
+}: Props & { branchId: string; draftKey: string }) {
+  const online = useOnline();
   const menu = useStaffMenu(branchId);
   const areas = useAreas(branchId);
   const create = useCreateStaffOrder(branchId);
   const router = useRouter();
   const ids = useId();
 
-  const draft = useDraftLines();
-  const [type, setType] = useState<OrderType>(table ? 'DINE_IN' : 'TAKEAWAY');
-  const [tableId, setTableId] = useState(table?.id ?? '');
-  const [customerName, setCustomerName] = useState('');
-  const [notes, setNotes] = useState('');
+  // Lo que quedó a medio cargar en este dispositivo.
+  const [saved] = useState(() => loadTicket(draftKey));
+  const draft = useDraftLines(saved?.lines);
+  const [type, setType] = useState<OrderType>(table ? 'DINE_IN' : (saved?.type ?? 'TAKEAWAY'));
+  const [tableId, setTableId] = useState(table?.id ?? saved?.tableId ?? '');
+  const [customerName, setCustomerName] = useState(saved?.customerName ?? '');
+  const [notes, setNotes] = useState(saved?.notes ?? '');
   const [tried, setTried] = useState(false);
   const [rejected, setRejected] = useState<Set<string>>(new Set());
 
@@ -86,6 +101,7 @@ export function CounterOrder({
 
   const submit = () => {
     setTried(true);
+    if (!online) return;
     if (tableError || nameError || draft.lines.length === 0 || invalid.size > 0) return;
     create.mutate(
       {
@@ -115,11 +131,17 @@ export function CounterOrder({
     );
   };
 
+  const dirty =
+    !create.isSuccess &&
+    (draft.lines.length > 0 || customerName.trim() !== '' || notes.trim() !== '');
+  const { lines } = draft;
+  useEffect(() => {
+    saveTicket(draftKey, dirty ? { type, tableId, customerName, notes, lines } : null);
+  }, [draftKey, dirty, type, tableId, customerName, notes, lines]);
+
   // Sin "Guardar": guardar sería mandar el pedido a cocina.
   useUnsavedGuard({
-    dirty:
-      !create.isSuccess &&
-      (draft.lines.length > 0 || customerName.trim() !== '' || notes.trim() !== ''),
+    dirty,
     onDiscard: () => {
       draft.reset();
       setCustomerName('');
@@ -128,7 +150,7 @@ export function CounterOrder({
     description: 'El pedido no se envió a cocina.',
   });
 
-  if (!user || menu.isPending) return <MenuSkeleton />;
+  if (menu.isPending) return <MenuSkeleton />;
   if (menu.isError) return <ErrorBanner error={menu.error} />;
 
   return (
@@ -157,7 +179,7 @@ export function CounterOrder({
 
         <aside
           id="ticket"
-          className="scroll-mt-16 rounded-xl bg-panel p-5 shadow-mise lg:sticky lg:top-4 lg:self-start"
+          className="scroll-mt-16 rounded-xl bg-panel p-5 shadow-mise lg:sticky lg:top-[calc(16px+var(--banner-h))] lg:self-start"
         >
           {!table && (
             <SegmentedControl
@@ -238,11 +260,16 @@ export function CounterOrder({
           <Button
             size="lg"
             className="mt-3 w-full"
-            disabled={draft.lines.length === 0 || invalid.size > 0 || create.isPending}
+            disabled={draft.lines.length === 0 || invalid.size > 0 || create.isPending || !online}
             onClick={submit}
           >
-            {create.isPending ? 'Enviando…' : 'Enviar a cocina'}
+            {create.isPending ? 'Enviando…' : online ? 'Enviar a cocina' : 'Esperando conexión'}
           </Button>
+          {!online && (
+            <p className="mt-2 text-center text-[13px] text-mute">
+              El ticket queda guardado en este dispositivo.
+            </p>
+          )}
         </aside>
       </div>
 

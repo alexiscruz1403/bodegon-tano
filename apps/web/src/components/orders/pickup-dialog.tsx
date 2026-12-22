@@ -11,6 +11,7 @@ import { FieldError } from '@/components/ui/field-error';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { errorMessage } from '@/components/ui/states';
+import { useOnline } from '@/lib/connectivity';
 import { formatMoney } from '@/lib/format';
 import { useDeliverPickup, useFindPickup } from '@/lib/orders';
 import { orderWho } from './order-panel';
@@ -30,6 +31,7 @@ export function PickupDialog({ branchId, onDone }: { branchId: string; onDone: (
   const [number, setNumber] = useState('');
   const [code, setCode] = useState('');
   const [invalid, setInvalid] = useState<string | null>(null);
+  const online = useOnline();
   const find = useFindPickup(branchId);
   const deliver = useDeliverPickup(branchId);
   const found: OrderDetail | undefined = find.data;
@@ -109,11 +111,16 @@ export function PickupDialog({ branchId, onDone }: { branchId: string; onDone: (
             <FieldError message={error} />
           </div>
         )}
+        {!online && (
+          <p className="col-span-2 text-sm text-mute">
+            Buscar por código necesita conexión. Podés entregarlo desde el detalle del pedido.
+          </p>
+        )}
         {!found && (
           <Button
             type="submit"
             className="col-span-2"
-            disabled={find.isPending || !number || code.length !== 4}
+            disabled={!online || find.isPending || !number || code.length !== 4}
           >
             {find.isPending && <Loader2 className="animate-spin" aria-hidden />}
             Buscar pedido
@@ -157,7 +164,10 @@ export function PickupDialog({ branchId, onDone }: { branchId: string; onDone: (
             <Button variant="secondary" onClick={reset}>
               Buscar otro
             </Button>
-            <Button onClick={onDeliver} disabled={found.status !== 'READY' || deliver.isPending}>
+            <Button
+              onClick={onDeliver}
+              disabled={!online || found.status !== 'READY' || deliver.isPending}
+            >
               {deliver.isPending && <Loader2 className="animate-spin" aria-hidden />}
               Entregar
             </Button>

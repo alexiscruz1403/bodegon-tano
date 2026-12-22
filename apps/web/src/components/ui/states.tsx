@@ -1,10 +1,16 @@
 import { CircleAlert, type LucideIcon } from 'lucide-react';
 import { type ReactNode } from 'react';
-import { ApiRequestError } from '@/lib/api-client';
+import { ApiRequestError, NetworkError } from '@/lib/api-client';
 
 export function errorMessage(error: unknown, fallback = 'Algo salió mal. Probá de nuevo.'): string {
-  return error instanceof ApiRequestError ? error.message : fallback;
+  return error instanceof ApiRequestError || error instanceof NetworkError
+    ? error.message
+    : fallback;
 }
+
+/** Aviso de un cambio hecho sin conexión, que quedó en cola. */
+export const savedMessage = (orderNumber: number) =>
+  `#${orderNumber}: guardado, se envía al volver la conexión`;
 
 export function ErrorBanner({ error }: { error: unknown }) {
   return (
