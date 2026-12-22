@@ -12,6 +12,9 @@ services:
     <<: *api-env
     environment:
       REDIS_URL: redis://gastronomico-redis:6379
+      # Dominio público (CORS y enlaces de los QR). Pisa lo que diga api.env.
+      CORS_ORIGIN: https://bodegontano.alexis-cruz.website
+      PUBLIC_WEB_URL: https://bodegontano.alexis-cruz.website
     # Solo ordena el arranque: si Redis se cae después, la API sigue leyendo de Postgres.
     depends_on: [redis]
     restart: unless-stopped
@@ -42,7 +45,7 @@ services:
       context: ..
       target: web
       args:
-        NEXT_PUBLIC_RESTAURANT_NAME: ${NEXT_PUBLIC_RESTAURANT_NAME:-Almacén Tano}
+        NEXT_PUBLIC_RESTAURANT_NAME: ${NEXT_PUBLIC_RESTAURANT_NAME:-Bodegón Tano}
         # Dominio público del bucket de R2 (imágenes de la carta), el mismo que R2_PUBLIC_URL
         NEXT_PUBLIC_ASSETS_URL: ${NEXT_PUBLIC_ASSETS_URL:-}
         # Muestra los accesos "Entrar como..." del login; vacía, no aparecen

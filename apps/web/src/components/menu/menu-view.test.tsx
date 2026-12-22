@@ -9,7 +9,7 @@ vi.mock('@/components/ui/refresh-button', () => ({ RefreshButton: () => null }))
 
 const TABLE = { id: 't1', label: '5', qrToken: 'qr-5' };
 const menu = {
-  restaurant: { name: 'Almacén Tano', slug: 'almacen-tano' },
+  restaurant: { name: 'Bodegón Tano', slug: 'bodegon-tano' },
   branch: { id: 'b1', name: 'Palermo', slug: 'palermo', isOpen: true, acceptsTakeaway: true },
   categories: [],
 } as unknown as PublicMenu;
@@ -19,14 +19,14 @@ describe('MenuView abierta como app', () => {
   beforeEach(() => useCart.getState().setTable('b1', TABLE));
 
   it('desde el ícono olvida la mesa anterior y limpia la URL', () => {
-    window.history.replaceState(null, '', '/r/almacen-tano/palermo?app=1');
+    window.history.replaceState(null, '', '/r/bodegon-tano/palermo?app=1');
     render(<MenuView menu={menu} />);
     expect(savedTable()).toBeNull();
     expect(window.location.search).toBe('');
   });
 
   it('en una visita común conserva la mesa', () => {
-    window.history.replaceState(null, '', '/r/almacen-tano/palermo');
+    window.history.replaceState(null, '', '/r/bodegon-tano/palermo');
     render(<MenuView menu={menu} />);
     expect(savedTable()).toEqual(TABLE);
   });

@@ -1,17 +1,17 @@
-import { ArrowRight, BookOpen, LogIn, UtensilsCrossed } from 'lucide-react';
+import { ArrowRight, BookOpen, LogIn } from 'lucide-react';
 import Link from 'next/link';
+import { BrandLogo } from '@/components/brand-logo';
 import { Button } from '@/components/ui/button';
+import { BRAND_NAME } from '@/lib/brand';
 
-const DEMO_MENU = '/r/almacen-tano/palermo';
+const DEMO_MENU = '/r/bodegon-tano/palermo';
 
 export default function Home() {
   return (
     <main className="grid min-h-dvh place-items-center px-6">
       <div className="max-w-[420px] text-center">
-        <span className="mx-auto mb-4 grid size-12 place-items-center rounded-xl bg-acc text-on-acc">
-          <UtensilsCrossed className="size-6" aria-hidden />
-        </span>
-        <h1 className="mb-2 text-3xl tracking-tight">Sistema Gastronómico</h1>
+        <BrandLogo className="mx-auto mb-4 size-16 rounded-2xl" />
+        <h1 className="mb-2 text-3xl tracking-tight">{BRAND_NAME}</h1>
         <p className="mb-6 text-mute">
           Carta por QR, pedidos en el local y para retirar, con la cocina en tiempo real.
         </p>

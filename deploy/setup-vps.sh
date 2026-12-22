@@ -9,7 +9,7 @@ PORTFOLIO_DIR="${PORTFOLIO_DIR:-$HOME/portfolio}"
 SECRETS="$PORTFOLIO_DIR/secrets.env"
 INFRA_ENV="$PORTFOLIO_DIR/infra/.env"
 API_ENV="$PORTFOLIO_DIR/gastronomico/api.env"
-PUBLIC_URL="${PUBLIC_URL:-https://gastronomico.alexis-cruz.website}"
+PUBLIC_URL="${PUBLIC_URL:-https://bodegontano.alexis-cruz.website}"
 
 mkdir -p "$PORTFOLIO_DIR/infra/sites" "$PORTFOLIO_DIR/gastronomico" "$HOME/logs"
 chmod 755 "$PORTFOLIO_DIR/infra/sites"

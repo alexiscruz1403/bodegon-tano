@@ -15,7 +15,7 @@ const TABLE = '2';
 async function adminApi() {
   const api = await request.newContext({ baseURL: E2E.API_URL });
   const login = await api.post('/api/v1/auth/login', {
-    data: { email: 'admin@almacentano.demo', password: PASSWORD },
+    data: { email: 'admin@bodegontano.demo', password: PASSWORD },
   });
   const { accessToken, user } = (await login.json()) as {
     accessToken: string;
@@ -42,8 +42,8 @@ const tile = (page: Page, label: string) =>
 test('mozo: abre su mesa, pide, ve el pedido listo en vivo, entrega y cierra', async ({
   browser,
 }) => {
-  const waiter = await staff(browser, 'mozo@almacentano.demo', '/salon');
-  const cook = await staff(browser, 'cocina@almacentano.demo', '/cocina');
+  const waiter = await staff(browser, 'mozo@bodegontano.demo', '/salon');
+  const cook = await staff(browser, 'cocina@bodegontano.demo', '/cocina');
   await expect(waiter.getByText('En vivo')).toBeVisible();
   await expect(cook.getByText('En vivo')).toBeVisible();
 
@@ -123,7 +123,7 @@ test('caja: cierra una mesa registrando el cobro', async ({ browser }) => {
   }
 
   // Entregado y sin cobrar: sigue en caja, en "Por cobrar".
-  const cashier = await staff(browser, 'caja@almacentano.demo', '/caja');
+  const cashier = await staff(browser, 'caja@bodegontano.demo', '/caja');
   await cashier.getByRole('button', { name: /^Por cobrar/ }).click();
   const row = cashier.getByRole('button', { name: new RegExp(`^#${order.orderNumber} `) });
   await expect(row).toContainText('Sin cobrar');
@@ -156,7 +156,7 @@ test('editor del plano: mover una mesa con el teclado y guardar', async ({ brows
   const [area] = await areas(api, branchId, headers);
   const before = area!.tables.find((t) => t.label === '4')!;
 
-  const admin = await staff(browser, 'admin@almacentano.demo', '/admin/salones');
+  const admin = await staff(browser, 'admin@bodegontano.demo', '/admin/salones');
   await admin.goto(`/admin/salones/${area!.id}/editor`);
   const table = admin.getByRole('button', { name: /^Mesa 4, / });
   await table.focus();

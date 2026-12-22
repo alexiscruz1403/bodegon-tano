@@ -4,6 +4,7 @@ import { type PickupBoard, type PickupBoardScreen, RealtimeEvent } from '@gastro
 import { useQueryClient } from '@tanstack/react-query';
 import { WifiOff } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { BrandLogo } from '@/components/brand-logo';
 import { orderKeys, usePickupBoard } from '@/lib/orders';
 import { usePublicRoom } from '@/lib/realtime';
 import { cn } from '@/lib/utils';
@@ -40,7 +41,8 @@ export function PickupBoardView({ restaurant, branch, initial }: Props) {
   return (
     <main className="grid min-h-dvh grid-rows-[auto_minmax(0,1fr)] bg-tv-bg text-k-ink">
       <header className="flex items-center justify-between gap-4 px-[clamp(14px,3vw,40px)] py-[clamp(10px,2vw,24px)] text-[clamp(12px,1.5vw,20px)] text-k-mute">
-        <span>
+        <span className="flex items-center gap-[0.6em]">
+          <BrandLogo className="size-[2em] rounded-[0.45em]" />
           {data.restaurant.name}, {data.branch.name}
         </span>
         <span className="flex items-center gap-2 text-right">

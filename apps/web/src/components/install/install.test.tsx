@@ -56,7 +56,7 @@ describe('instalación de la app', () => {
     setup();
     expect(document.querySelector('link[rel="manifest"]')).toHaveAttribute('href', app.manifest);
     const prompt = offerInstall();
-    expect(banner()).toHaveTextContent('Instalá Mise Caja');
+    expect(banner()).toHaveTextContent('Instalá Bodegón Tano Caja');
     await userEvent.click(screen.getByRole('button', { name: 'Instalar' }));
     expect(prompt).toHaveBeenCalledOnce();
     expect(banner()).toBeNull();
@@ -103,7 +103,7 @@ describe('instalación de la app', () => {
     expect(banner()).toHaveTextContent('Agregar a inicio');
     expect(screen.queryByRole('button', { name: 'Instalar' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Instalar app' }));
-    expect(screen.getByRole('dialog', { name: 'Instalar Mise Caja' })).toHaveTextContent(
+    expect(screen.getByRole('dialog', { name: 'Instalar Bodegón Tano Caja' })).toHaveTextContent(
       'Compartir',
     );
   });

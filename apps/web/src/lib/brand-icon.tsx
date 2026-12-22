@@ -1,4 +1,5 @@
 import type { AppIconId } from './app-manifest';
+import { BRAND_MARK } from './brand';
 
 const CHEF_HAT = [
   'M17 21a1 1 0 0 0 1-1v-5.35c0-.457.316-.844.727-1.041a4 4 0 0 0-2.134-7.589 5 5 0 0 0-9.186 0 4 4 0 0 0-2.134 7.588c.411.198.727.585.727 1.041V20a1 1 0 0 0 1 1Z',
@@ -6,8 +7,7 @@ const CHEF_HAT = [
 ];
 
 /** Trazos de Lucide, en 24x24. ImageResponse no puede usar los componentes de lucide-react. */
-const GLYPHS: Record<AppIconId, string[]> = {
-  carta: CHEF_HAT,
+const GLYPHS: Record<Exclude<AppIconId, 'carta'>, string[]> = {
   cocina: CHEF_HAT,
   admin: ['M3 3h7v9H3z', 'M14 3h7v5h-7z', 'M14 12h7v9h-7z', 'M3 16h7v5H3z'],
   caja: [
@@ -24,8 +24,8 @@ const GLYPHS: Record<AppIconId, string[]> = {
 };
 
 /**
- * Ícono de la app (gorro de cocina sobre el acento tomate) para ImageResponse: favicon
- * e íconos de las apps instalables, cada una con su dibujo. `maskable` deja margen para el recorte.
+ * Ícono de la app sobre el acento tomate para ImageResponse. El favicon y la carta llevan el
+ * isotipo; las apps del personal, un dibujo por rol. `maskable` deja margen para el recorte.
  */
 export function BrandIcon({
   size,
@@ -36,7 +36,7 @@ export function BrandIcon({
   maskable?: boolean;
   icon?: AppIconId;
 }) {
-  const glyph = Math.round(size * (maskable ? 0.46 : 0.62));
+  const glyph = Math.round(size * (maskable ? 0.46 : icon === 'carta' ? 0.76 : 0.62));
   return (
     <div
       style={{
@@ -59,9 +59,14 @@ export function BrandIcon({
         strokeLinecap="round"
         strokeLinejoin="round"
       >
-        {GLYPHS[icon].map((d) => (
-          <path key={d} d={d} />
-        ))}
+        {icon === 'carta' ? (
+          <>
+            <path d={BRAND_MARK.body} fill="#ffffff" fillRule="evenodd" stroke="none" />
+            <path d={BRAND_MARK.handle} />
+          </>
+        ) : (
+          GLYPHS[icon].map((d) => <path key={d} d={d} />)
+        )}
       </svg>
     </div>
   );

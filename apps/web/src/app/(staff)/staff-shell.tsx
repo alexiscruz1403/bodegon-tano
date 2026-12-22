@@ -23,6 +23,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { BrandLogo } from '@/components/brand-logo';
 import { AppHead } from '@/components/install/app-head';
 import { InstallBanner } from '@/components/install/install-banner';
 import { InstallMenuButton } from '@/components/install/install-menu-button';
@@ -31,6 +32,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog as ConfirmDialog, DialogContent, DialogFooter } from '@/components/ui/dialog';
 import { ShellSkeleton } from '@/components/ui/skeleton';
 import { appForRole } from '@/lib/app-manifest';
+import { BRAND_NAME } from '@/lib/brand';
 import { useCurrentBranch, useSelectBranch } from '@/lib/branch';
 import { plural } from '@/lib/format';
 import { useOfflinePages } from '@/lib/offline-pages';
@@ -109,7 +111,11 @@ export function StaffShell({ children }: { children: ReactNode }) {
 
   const nav = (onNavigate?: () => void) => (
     <>
-      <div className="mb-3 px-2 pt-1">
+      <div className="mb-3 flex items-center gap-2 px-2 pt-1 pr-10 md:pr-2">
+        <BrandLogo className="size-7" />
+        <span className="truncate text-[15px] font-semibold">{BRAND_NAME}</span>
+      </div>
+      <div className="mb-3 px-2">
         {user.branches.length > 1 && branch ? (
           <label className="block">
             <span className="sr-only">Sucursal</span>

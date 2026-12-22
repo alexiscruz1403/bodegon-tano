@@ -24,7 +24,7 @@ internet ─ 80/443 ─ │ portfolio-caddy ─┬─ gastronomico-web:3000     
 | ---------------------------------- | ----------------------------------------------------------------------------------------------- |
 | `~/portfolio/secrets.env`          | `ACME_EMAIL`, `CLOUDFLARE_API_TOKEN` (opcional) y credenciales de R2 (`BACKUP_BUCKET`, `AWS_*`) |
 | `~/portfolio/infra/.env`           | `PORTFOLIO_DIR`, `POSTGRES_PASSWORD` (generada) y los dos anteriores                            |
-| `~/portfolio/gastronomico/api.env` | Entorno de la API: `DATABASE_URL`, `JWT_ACCESS_SECRET` (generados), `CORS_ORIGIN`, etc.         |
+| `~/portfolio/gastronomico/api.env` | Entorno de la API: `DATABASE_URL`, `JWT_ACCESS_SECRET` (generados), `SEED_DEMO_PASSWORD`, etc.  |
 
 ## Primer despliegue
 
@@ -36,10 +36,11 @@ bash deploy/deploy.sh           # infra + base del proyecto + build + migracione
 bash deploy/app.sh run --rm migrate pnpm exec prisma db seed   # demo, una vez
 ```
 
-El DNS de `gastronomico.alexis-cruz.website` apunta directo a la VPS (sin proxy de Cloudflare), así que Caddy
-obtiene el certificado por HTTP-01.
+El DNS de `bodegontano.alexis-cruz.website` apunta directo a la VPS (sin proxy de Cloudflare), así que Caddy
+obtiene el certificado por HTTP-01. `CORS_ORIGIN` y `PUBLIC_WEB_URL` se definen en
+`deploy/docker-compose.yml` y pisan lo que diga `api.env`.
 
-Comprobar: `curl https://gastronomico.alexis-cruz.website/api/v1/health`.
+Comprobar: `curl https://bodegontano.alexis-cruz.website/api/v1/health`.
 
 ## Imágenes de la carta (R2)
 
@@ -65,7 +66,7 @@ y ejecuta `deploy/deploy.sh`. En el repo de GitHub, environment `production`:
 
 - **Secret** `VPS_SSH_KEY`: clave privada dedicada a Actions (su pública en `~/.ssh/authorized_keys` de `deploy`).
 - **Variables**: `VPS_HOST`, `VPS_USER=deploy`, `VPS_SSH_FINGERPRINT` (huella ECDSA del host),
-  `PUBLIC_URL=https://gastronomico.alexis-cruz.website` y `DEPLOY_ENABLED=true`.
+  `PUBLIC_URL=https://bodegontano.alexis-cruz.website` y `DEPLOY_ENABLED=true`.
 
 ## Caché (Redis)
 

@@ -10,7 +10,7 @@ import {
 } from './app-manifest';
 
 const REF = {
-  restaurant: { name: 'Almacén Tano', slug: 'almacen-tano' },
+  restaurant: { name: 'Bodegón Tano', slug: 'bodegon-tano' },
   branch: { name: 'Palermo', slug: 'palermo' },
 };
 
@@ -49,12 +49,12 @@ describe('apps del personal', () => {
 describe('app de la carta', () => {
   it('abre la carta de la sucursal, con un id sin parámetros', () => {
     expect(branchManifest(REF)).toMatchObject({
-      id: '/r/almacen-tano/palermo',
-      start_url: '/r/almacen-tano/palermo?app=1',
-      name: 'Almacén Tano Palermo',
-      short_name: 'Almacén Tano',
+      id: '/r/bodegon-tano/palermo',
+      start_url: '/r/bodegon-tano/palermo?app=1',
+      name: 'Bodegón Tano Palermo',
+      short_name: 'Bodegón Tano',
     });
-    expect(branchApp(REF).manifest).toBe('/r/almacen-tano/palermo/app.webmanifest');
+    expect(branchApp(REF).manifest).toBe('/r/bodegon-tano/palermo/app.webmanifest');
   });
 
   it('declara íconos normales y maskable de cada tamaño', () => {
