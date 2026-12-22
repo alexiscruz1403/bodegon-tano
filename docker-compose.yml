@@ -1,4 +1,4 @@
-# PostgreSQL para desarrollo. Misma versión de imagen que en la VPS.
+# PostgreSQL y Redis (caché) para desarrollo. Mismas versiones de imagen que en la VPS.
 # El script de init va inline (configs) para no depender de compartir carpetas con Docker Desktop.
 name: gastronomico
 
@@ -19,6 +19,18 @@ services:
         target: /docker-entrypoint-initdb.d/01-create-dbs.sql
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U gastronomico -d gastronomico_dev']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command: redis-server --save "" --appendonly no --maxmemory 64mb --maxmemory-policy allkeys-lru
+    ports:
+      - '127.0.0.1:${REDIS_HOST_PORT:-6379}:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
       interval: 5s
       timeout: 5s
       retries: 10

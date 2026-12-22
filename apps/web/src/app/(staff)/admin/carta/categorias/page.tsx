@@ -29,7 +29,9 @@ import { Dialog, DialogClose, DialogContent, DialogFooter } from '@/components/u
 import { FieldError } from '@/components/ui/field-error';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { EmptyState, ErrorBanner, Loading, errorMessage } from '@/components/ui/states';
+import { RefreshButton } from '@/components/ui/refresh-button';
+import { ListSkeleton } from '@/components/ui/skeleton';
+import { EmptyState, ErrorBanner, errorMessage } from '@/components/ui/states';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import {
@@ -39,6 +41,7 @@ import {
   useSaveCategory,
 } from '@/lib/catalog';
 import { plural } from '@/lib/format';
+import { saveForm, useUnsavedGuard } from '@/lib/unsaved';
 import { cn } from '@/lib/utils';
 
 export default function CategoriesPage() {
@@ -54,7 +57,7 @@ export default function CategoriesPage() {
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
-  if (isPending) return <Loading />;
+  if (isPending) return <ListSkeleton />;
   if (error) return <ErrorBanner error={error} />;
 
   function onDragEnd({ active, over }: DragEndEvent) {
@@ -87,7 +90,7 @@ export default function CategoriesPage() {
   }
 
   return (
-    <section className="max-w-[680px]">
+    <section className="enter max-w-[680px]">
       {categories.length === 0 ? (
         <EmptyState
           icon={BookOpen}
@@ -103,7 +106,10 @@ export default function CategoriesPage() {
         </EmptyState>
       ) : (
         <>
-          <p className="mb-3 text-sm text-mute">Arrastrá para cambiar el orden en la carta.</p>
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <p className="text-sm text-mute">Arrastrá para cambiar el orden en la carta.</p>
+            <RefreshButton keys={[['catalog']]} />
+          </div>
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
             <SortableContext items={categories} strategy={verticalListSortingStrategy}>
               <ul className="grid gap-1">
@@ -237,7 +243,7 @@ function CategoryDialog({
     register,
     handleSubmit,
     reset,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<CategoryInput>({
     resolver: zodResolver(categoryInputSchema),
     values: {
@@ -247,24 +253,33 @@ function CategoryDialog({
     },
   });
 
-  const onSubmit = handleSubmit((values) =>
-    save.mutate(
-      { ...values, id: current?.id },
-      {
-        onSuccess: () => {
-          toast.success(current ? 'Categoría guardada' : 'Categoría creada');
-          reset();
-          onClose();
-        },
-        onError: (e) => toast.error(errorMessage(e)),
-      },
-    ),
-  );
+  const submit = async (values: CategoryInput) => {
+    try {
+      await save.mutateAsync({ ...values, id: current?.id });
+    } catch (e) {
+      toast.error(errorMessage(e));
+      return false;
+    }
+    toast.success(current ? 'Categoría guardada' : 'Categoría creada');
+    close();
+    return true;
+  };
+  const onSave = saveForm(handleSubmit, submit);
+  const close = () => {
+    reset();
+    onClose();
+  };
+  const leave = useUnsavedGuard({
+    dirty: editing !== null && isDirty,
+    onSave,
+    onDiscard: close,
+    description: current ? `Editaste la categoría ${current.name}.` : 'La categoría no se creó.',
+  });
 
   return (
-    <Dialog open={editing !== null} onOpenChange={(o) => !o && onClose()}>
+    <Dialog open={editing !== null} onOpenChange={(o) => !o && leave(close)}>
       <DialogContent title={current ? 'Editar categoría' : 'Nueva categoría'}>
-        <form onSubmit={onSubmit} noValidate className="mt-4 grid gap-3.5">
+        <form onSubmit={handleSubmit(submit)} noValidate className="mt-4 grid gap-3.5">
           <div>
             <Label htmlFor="cat-name">Nombre</Label>
             <Input
@@ -284,11 +299,9 @@ function CategoryDialog({
             <FieldError message={errors.description?.message} />
           </div>
           <DialogFooter>
-            <DialogClose asChild>
-              <Button type="button" variant="ghost">
-                Cancelar
-              </Button>
-            </DialogClose>
+            <Button type="button" variant="ghost" onClick={close}>
+              Cancelar
+            </Button>
             <Button type="submit" disabled={save.isPending}>
               {save.isPending && <Loader2 className="animate-spin" aria-hidden />}
               {current ? 'Guardar' : 'Crear'}

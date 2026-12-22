@@ -10,9 +10,11 @@ import {
   Patch,
   Post,
   Put,
+  UseInterceptors,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { type Category, Role } from '@gastro/shared';
+import { InvalidatesCacheInterceptor } from '../../common/cache/invalidates-cache.interceptor';
 import { CurrentUser, type RequestUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CategoriesService } from './categories.service';
@@ -20,6 +22,7 @@ import { CategoryDto, CategoryUpdateDto, IdsDto } from './dto/catalog.dto';
 
 @ApiTags('catalog')
 @ApiBearerAuth()
+@UseInterceptors(InvalidatesCacheInterceptor)
 @Controller('categories')
 export class CategoriesController {
   constructor(private readonly categories: CategoriesService) {}

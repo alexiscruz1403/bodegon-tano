@@ -28,7 +28,9 @@ import { FieldError } from '@/components/ui/field-error';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { MoneyInput } from '@/components/ui/money-input';
-import { ErrorBanner, Loading, errorMessage } from '@/components/ui/states';
+import { SegmentedControl } from '@/components/ui/segmented-control';
+import { FormSkeleton } from '@/components/ui/skeleton';
+import { ErrorBanner, errorMessage } from '@/components/ui/states';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import {
@@ -40,8 +42,8 @@ import {
 } from '@/lib/catalog';
 import { formatMoney } from '@/lib/format';
 import { productDraft } from '@/lib/product-draft';
+import { saveForm, useUnsavedGuard } from '@/lib/unsaved';
 import { deleteImage } from '@/lib/upload';
-import { cn } from '@/lib/utils';
 import { ImageField } from './image-field';
 
 type FormValues = ProductInput;
@@ -70,10 +72,11 @@ export function ProductEditor({ id }: { id: string | undefined }) {
   const categories = useCategories();
   const groups = useModifierGroups();
 
-  if (product.isLoading || categories.isPending || groups.isPending) return <Loading />;
+  if (product.isLoading || categories.isPending || groups.isPending)
+    return <FormSkeleton fields={6} />;
   const error = product.error ?? categories.error ?? groups.error;
   if (error) return <ErrorBanner error={error} />;
-  if (!categories.data || !groups.data) return <Loading />;
+  if (!categories.data || !groups.data) return <FormSkeleton fields={6} />;
 
   return (
     <Form
@@ -147,29 +150,37 @@ function Form({
     return g ? [g] : [];
   });
 
-  const onSubmit = handleSubmit((parsed) => {
+  /** Con `leaving` ya se está yendo a otra pantalla: no hace falta abrir el producto creado. */
+  const submit = async (parsed: ProductInputParsed, leaving = false) => {
     const body = { ...parsed };
     const def = body.variants.find((v) => v.isDefault);
     if (def) body.basePrice = def.price;
     const oldImage = product?.imageUrl;
-    save.mutate(
-      { ...body, id: product?.id },
-      {
-        onSuccess: (saved) => {
-          productDraft.clear();
-          setRestored(false);
-          if (oldImage && oldImage !== saved.imageUrl) void deleteImage(oldImage);
-          if (product) {
-            toast.success('Producto guardado');
-            reset(toForm(saved, saved.categoryId));
-          } else {
-            toast.success('Producto creado. Ya podés agregarle una foto.');
-            router.replace(`/admin/carta/productos/${saved.id}`);
-          }
-        },
-        onError: (e) => toast.error(errorMessage(e)),
-      },
-    );
+    let saved: Product;
+    try {
+      saved = await save.mutateAsync({ ...body, id: product?.id });
+    } catch (e) {
+      toast.error(errorMessage(e));
+      return false;
+    }
+    productDraft.clear();
+    setRestored(false);
+    if (oldImage && oldImage !== saved.imageUrl) void deleteImage(oldImage);
+    if (product) {
+      toast.success('Producto guardado');
+      reset(toForm(saved, saved.categoryId));
+    } else {
+      toast.success('Producto creado. Ya podés agregarle una foto.');
+      if (!leaving) router.replace(`/admin/carta/productos/${saved.id}`);
+    }
+    return true;
+  };
+
+  useUnsavedGuard({
+    dirty: isDirty,
+    onSave: saveForm(handleSubmit, (parsed: ProductInputParsed) => submit(parsed, true)),
+    onDiscard: discardDraft,
+    description: product ? `Editaste ${product.name}.` : 'El producto no se creó.',
   });
 
   const errorCount = Object.keys(errors).length;
@@ -178,7 +189,11 @@ function Form({
     : (values.basePrice ?? 0);
 
   return (
-    <form onSubmit={onSubmit} noValidate className="pb-20">
+    <form
+      onSubmit={handleSubmit(async (v) => void (await submit(v)))}
+      noValidate
+      className="enter pb-20"
+    >
       <div className="mb-5 flex items-center gap-2">
         <Button asChild variant="ghost" size="sm">
           <Link href="/admin/carta/productos">
@@ -271,35 +286,23 @@ function Form({
           </div>
 
           <SectionTitle>Precio</SectionTitle>
-          <div
-            className="flex rounded-md bg-sunk p-0.5 text-sm sm:w-fit"
-            role="group"
-            aria-label="Tipo de precio"
-          >
-            {[
-              [false, 'Precio único'],
-              [true, 'Con variantes'],
-            ].map(([v, label]) => (
-              <button
-                key={String(v)}
-                type="button"
-                aria-pressed={hasVariants === v}
-                onClick={() => {
-                  if (v && !hasVariants) {
-                    variants.append({ name: '', price: values.basePrice ?? 0, isDefault: true });
-                  } else if (!v && hasVariants) {
-                    variants.remove();
-                  }
-                }}
-                className={cn(
-                  'grow rounded-[7px] px-3 py-1.5 font-medium text-mute transition-colors',
-                  hasVariants === v && 'bg-panel text-ink shadow-mise',
-                )}
-              >
-                {label as string}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            label="Tipo de precio"
+            className="sm:w-fit"
+            itemClassName="grow"
+            value={hasVariants ? 'variants' : 'single'}
+            onChange={(v) => {
+              if (v === 'variants' && !hasVariants) {
+                variants.append({ name: '', price: values.basePrice ?? 0, isDefault: true });
+              } else if (v === 'single' && hasVariants) {
+                variants.remove();
+              }
+            }}
+            options={[
+              { value: 'single', label: 'Precio único' },
+              { value: 'variants', label: 'Con variantes' },
+            ]}
+          />
 
           {hasVariants ? (
             <div>
@@ -415,7 +418,9 @@ function Form({
           <SectionTitle
             action={
               <Button asChild variant="ghost" size="sm">
-                <Link href="/admin/carta/adicionales">Administrar grupos</Link>
+                <Link href="/admin/carta/adicionales" data-unsaved="skip">
+                  Administrar grupos
+                </Link>
               </Button>
             }
           >
@@ -535,7 +540,11 @@ function Form({
           {isDirty ? 'Cambios sin guardar' : product ? 'Sin cambios' : ''}
         </span>
         <Button asChild variant="ghost">
-          <Link href="/admin/carta/productos" onClick={() => productDraft.clear()}>
+          <Link
+            href="/admin/carta/productos"
+            data-unsaved="skip"
+            onClick={() => productDraft.clear()}
+          >
             Cancelar
           </Link>
         </Button>
@@ -594,7 +603,7 @@ function Form({
             </ul>
           )}
           <Button asChild variant="ghost" size="sm" className="mt-2">
-            <Link href="/admin/carta/adicionales/nuevo?paraProducto=1">
+            <Link href="/admin/carta/adicionales/nuevo?paraProducto=1" data-unsaved="skip">
               <Plus aria-hidden />
               Crear grupo nuevo
             </Link>

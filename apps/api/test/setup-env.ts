@@ -13,4 +13,6 @@ process.env.R2_SECRET_ACCESS_KEY = 'secreto-de-test';
 process.env.R2_BUCKET = 'bucket-de-test';
 process.env.R2_PUBLIC_URL = 'https://assets.example.test';
 process.env.R2_PREFIX = 'gastronomico/';
+// Sin caché: los tests escriben con Prisma directo. cache.e2e-spec la activa con REDIS_URL_TEST.
+process.env.REDIS_URL = '';
 process.env.PUBLIC_WEB_URL = 'https://gastronomico.example.test';

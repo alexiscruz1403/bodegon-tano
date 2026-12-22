@@ -1,14 +1,6 @@
-import { CircleAlert, Loader2, type LucideIcon } from 'lucide-react';
+import { CircleAlert, type LucideIcon } from 'lucide-react';
 import { type ReactNode } from 'react';
 import { ApiRequestError } from '@/lib/api-client';
-
-export function Loading({ label = 'Cargando' }: { label?: string }) {
-  return (
-    <div className="grid min-h-40 place-items-center text-mute" role="status">
-      <Loader2 className="size-5 animate-spin" aria-label={label} />
-    </div>
-  );
-}
 
 export function errorMessage(error: unknown, fallback = 'Algo salió mal. Probá de nuevo.'): string {
   return error instanceof ApiRequestError ? error.message : fallback;

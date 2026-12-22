@@ -19,18 +19,17 @@ import {
   Circle,
   Loader2,
   Move,
+  Pencil,
   QrCode,
   RectangleHorizontal,
   Square,
   Trash2,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import {
   type KeyboardEvent,
   type PointerEvent,
   useCallback,
-  useEffect,
   useMemo,
   useRef,
   useState,
@@ -40,13 +39,22 @@ import { FloorCanvas } from '@/components/floor/floor-canvas';
 import { QrDialog } from '@/components/floor/qr-dialog';
 import { TableTile } from '@/components/floor/table-tile';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogClose, DialogContent, DialogFooter } from '@/components/ui/dialog';
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  SheetContent,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { ErrorBanner, Loading, errorMessage } from '@/components/ui/states';
+import { FloorSkeleton, Skeleton } from '@/components/ui/skeleton';
+import { ErrorBanner, errorMessage } from '@/components/ui/states';
 import { useAreas, useSaveLayout } from '@/lib/floor';
 import { plural } from '@/lib/format';
 import { useCurrentBranch } from '@/lib/branch';
+import { useUnsavedGuard } from '@/lib/unsaved';
+import { useMediaQuery } from '@/lib/use-media-query';
 import { cn } from '@/lib/utils';
 
 /** Mesa en edición. `key` identifica también a las nuevas, que todavía no tienen id. */
@@ -107,14 +115,20 @@ export function FloorEditor({ areaId }: { areaId: string }) {
   const areas = useAreas(branch?.id);
   const area = areas.data?.find((a) => a.id === areaId);
 
-  if (areas.isPending) return <Loading />;
+  if (areas.isPending) {
+    return (
+      <section className="grid gap-4 p-4 md:p-6">
+        <Skeleton className="h-8 w-56" />
+        <FloorSkeleton />
+      </section>
+    );
+  }
   if (areas.error) return <ErrorBanner error={areas.error} />;
   if (!area) return <ErrorBanner error={new Error('Este salón no existe o está inactivo.')} />;
   return <Editor key={area.id} area={area} areas={areas.data} />;
 }
 
 function Editor({ area, areas }: { area: DiningArea; areas: DiningArea[] }) {
-  const router = useRouter();
   const save = useSaveLayout(area.id);
   const initial = useMemo(() => area.tables.map(toDraft), [area.tables]);
   const [saved, setSaved] = useState<Draft[]>(initial);
@@ -122,7 +136,9 @@ function Editor({ area, areas }: { area: DiningArea; areas: DiningArea[] }) {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<Draft | null>(null);
-  const [leaveTo, setLeaveTo] = useState<string | null>(null);
+  /** Propiedades en un panel, donde no entran al lado del lienzo. */
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const wide = useMediaQuery('(min-width: 901px)', true);
   const [qrFor, setQrFor] = useState<DiningTable | null>(null);
   const tileRefs = useRef(new Map<string, HTMLButtonElement>());
 
@@ -135,11 +151,9 @@ function Editor({ area, areas }: { area: DiningArea; areas: DiningArea[] }) {
     setDrafts((list) => list.map((d) => (d.key === key ? { ...d, ...change } : d)));
   }, []);
 
-  useUnsavedGuard(dirty, setLeaveTo);
-
   // ── Guardar ─────────────────────────────────────────────────────────────
 
-  const doSave = (then?: () => void) => {
+  const doSave = async () => {
     const body = {
       tables: drafts.map(
         ({ id, label, capacity, shape, posX, posY, width, height, rotation, areaId }) => ({
@@ -159,20 +173,27 @@ function Editor({ area, areas }: { area: DiningArea; areas: DiningArea[] }) {
     const parsed = layoutInputSchema.safeParse(body);
     if (!parsed.success) {
       toast.error(parsed.error.issues[0]?.message ?? 'Revisá los datos de las mesas.');
-      return;
+      return false;
     }
-    save.mutate(parsed.data, {
-      onSuccess: (result) => {
-        const next = result.tables.map(toDraft);
-        setSaved(next);
-        setDrafts(next);
-        setSelectedKey((k) => (k && next.some((t) => t.key === k) ? k : null));
-        toast.success('Plano guardado');
-        then?.();
-      },
-      onError: (e) => toast.error(errorMessage(e)),
-    });
+    try {
+      const next = (await save.mutateAsync(parsed.data)).tables.map(toDraft);
+      setSaved(next);
+      setDrafts(next);
+      setSelectedKey((k) => (k && next.some((t) => t.key === k) ? k : null));
+      toast.success('Plano guardado');
+      return true;
+    } catch (e) {
+      toast.error(errorMessage(e));
+      return false;
+    }
   };
+
+  useUnsavedGuard({
+    dirty,
+    onSave: doSave,
+    onDiscard: () => setDrafts(saved),
+    description: () => describeChanges(saved, drafts),
+  });
 
   // ── Agregar y quitar ────────────────────────────────────────────────────
 
@@ -247,6 +268,8 @@ function Editor({ area, areas }: { area: DiningArea; areas: DiningArea[] }) {
 
   const startPointer = (e: PointerEvent<HTMLElement>, draft: Draft, mode: 'move' | 'resize') => {
     if (e.button !== 0) return;
+    // Con el dedo, primero se elige con un toque; hasta entonces el gesto desplaza la pantalla.
+    if (e.pointerType === 'touch' && draft.key !== selectedKey) return;
     e.stopPropagation();
     setSelectedKey(draft.key);
     const target = e.currentTarget;
@@ -316,10 +339,34 @@ function Editor({ area, areas }: { area: DiningArea; areas: DiningArea[] }) {
     }
   };
 
+  const askDelete = (draft: Draft) => {
+    setSheetOpen(false);
+    setDeleting(draft);
+  };
+
+  const properties = selected ? (
+    <Properties
+      key={selected.key}
+      draft={selected}
+      areas={areas}
+      occupied={Boolean(selected.id && occupiedIds.has(selected.id))}
+      onChange={(change) => patch(selected.key, change)}
+      onDelete={() => askDelete(selected)}
+      onQr={
+        selected.id
+          ? () => {
+              setSheetOpen(false);
+              setQrFor(area.tables.find((t) => t.id === selected.id) ?? null);
+            }
+          : undefined
+      }
+    />
+  ) : null;
+
   // ── Vista ───────────────────────────────────────────────────────────────
 
   return (
-    <section className="flex min-h-[calc(100dvh-56px)] flex-1 flex-col md:min-h-dvh">
+    <section className="enter flex min-h-[calc(100dvh-56px)] flex-1 flex-col md:min-h-dvh">
       <header className="flex flex-wrap items-center gap-3 px-4 pt-4 pb-3 md:px-6">
         <h1 className="text-2xl tracking-tight">Plano de {area.name}</h1>
         <span role="status" className={cn('text-sm', dirty ? 'font-medium text-acc' : 'text-mute')}>
@@ -332,7 +379,7 @@ function Editor({ area, areas }: { area: DiningArea; areas: DiningArea[] }) {
             Salones
           </Link>
         </Button>
-        <Button disabled={!dirty || save.isPending} onClick={() => doSave()}>
+        <Button disabled={!dirty || save.isPending} onClick={() => void doSave()}>
           {save.isPending && <Loader2 className="animate-spin" aria-hidden />}
           Guardar plano
         </Button>
@@ -372,7 +419,7 @@ function Editor({ area, areas }: { area: DiningArea; areas: DiningArea[] }) {
             <FloorCanvas
               width={area.width}
               height={area.height}
-              onBackgroundPointerDown={() => setSelectedKey(null)}
+              onBackgroundClick={() => setSelectedKey(null)}
             >
               {visible.map((d) => (
                 <TableTile
@@ -387,7 +434,8 @@ function Editor({ area, areas }: { area: DiningArea; areas: DiningArea[] }) {
                   aria-label={`Mesa ${d.label}, ${SHAPE_LABEL[d.shape].toLowerCase()}, ${plural(d.capacity, 'persona')}`}
                   aria-pressed={d.key === selectedKey}
                   className={cn(d.key === dragging ? 'cursor-grabbing' : 'cursor-grab')}
-                  style={{ touchAction: 'none' }}
+                  style={{ touchAction: d.key === selectedKey ? 'none' : 'manipulation' }}
+                  onClick={() => setSelectedKey(d.key)}
                   onPointerDown={(e) => startPointer(e, d, 'move')}
                   onFocus={() => setSelectedKey(d.key)}
                   onKeyDown={(e) => onTileKey(e, d)}
@@ -395,9 +443,12 @@ function Editor({ area, areas }: { area: DiningArea; areas: DiningArea[] }) {
                   {d.key === selectedKey && (
                     <span
                       aria-hidden
-                      className="absolute -right-1.5 -bottom-1.5 size-3 cursor-nwse-resize rounded-[3px] bg-panel ring-2 ring-acc"
+                      data-testid="resize-handle"
+                      className="absolute -right-3 -bottom-3 grid size-6 cursor-nwse-resize touch-none place-items-center pointer-coarse:-right-5 pointer-coarse:-bottom-5 pointer-coarse:size-10"
                       onPointerDown={(e) => startPointer(e, d, 'resize')}
-                    />
+                    >
+                      <span className="size-3 rounded-[3px] bg-panel ring-2 ring-acc" />
+                    </span>
                   )}
                 </TableTile>
               ))}
@@ -410,30 +461,37 @@ function Editor({ area, areas }: { area: DiningArea; areas: DiningArea[] }) {
           </div>
         </div>
 
-        <aside className="border-t p-4 min-[901px]:border-t-0 min-[901px]:border-l">
-          {selected ? (
-            <Properties
-              key={selected.key}
-              draft={selected}
-              areas={areas}
-              occupied={Boolean(selected.id && occupiedIds.has(selected.id))}
-              onChange={(change) => patch(selected.key, change)}
-              onDelete={() => setDeleting(selected)}
-              onQr={
-                selected.id
-                  ? () => setQrFor(area.tables.find((t) => t.id === selected.id) ?? null)
-                  : undefined
-              }
-            />
-          ) : (
-            <div className="grid justify-items-center gap-1 px-2 py-10 text-center text-sm text-mute">
-              <Move className="mb-1 size-5" aria-hidden />
-              <b className="text-ink">Elegí una mesa</b>
-              Arrastrala para moverla y tirá de la esquina para cambiar el tamaño.
-            </div>
-          )}
-        </aside>
+        {wide && (
+          <aside className="border-l p-4">
+            {properties ?? (
+              <div className="grid justify-items-center gap-1 px-2 py-10 text-center text-sm text-mute">
+                <Move className="mb-1 size-5" aria-hidden />
+                <b className="text-ink">Elegí una mesa</b>
+                Arrastrala para moverla y tirá de la esquina para cambiar el tamaño.
+              </div>
+            )}
+          </aside>
+        )}
       </div>
+
+      {!wide && (
+        <div className="sticky bottom-0 z-20 flex min-h-16 items-center gap-3 border-t bg-panel/95 px-4 pt-2.5 pb-[max(10px,env(safe-area-inset-bottom))] backdrop-blur">
+          {selected ? (
+            <>
+              <p className="grow text-sm">
+                <b className="block font-semibold">Mesa {selected.label}</b>
+                <span className="text-[13px] text-mute">Arrastrala para moverla.</span>
+              </p>
+              <Button variant="secondary" onClick={() => setSheetOpen(true)}>
+                <Pencil aria-hidden />
+                Editar mesa
+              </Button>
+            </>
+          ) : (
+            <p className="text-sm text-mute">Tocá una mesa para moverla o editarla.</p>
+          )}
+        </div>
+      )}
 
       <Dialog open={Boolean(deleting)} onOpenChange={(o) => !o && setDeleting(null)}>
         {deleting && (
@@ -462,75 +520,23 @@ function Editor({ area, areas }: { area: DiningArea; areas: DiningArea[] }) {
         )}
       </Dialog>
 
-      <Dialog open={leaveTo !== null} onOpenChange={(o) => !o && setLeaveTo(null)}>
-        <DialogContent
-          role="alertdialog"
-          title="Tenés cambios sin guardar"
-          description={`${describeChanges(saved, drafts)} Si salís ahora, se pierden.`}
+      <Dialog open={!wide && sheetOpen && Boolean(selected)} onOpenChange={setSheetOpen}>
+        <SheetContent
+          side="bottom"
+          title={selected ? `Mesa ${selected.label}` : ''}
+          // Sin foco en el primer campo: en el celular abriría el teclado y taparía el panel.
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            (e.currentTarget as HTMLElement).focus();
+          }}
         >
-          <DialogFooter>
-            <Button
-              variant="ghost"
-              onClick={() => {
-                const to = leaveTo;
-                setLeaveTo(null);
-                setDrafts(saved);
-                if (to) setTimeout(() => router.push(to));
-              }}
-            >
-              Salir sin guardar
-            </Button>
-            <Button
-              disabled={save.isPending}
-              onClick={() =>
-                doSave(() => {
-                  const to = leaveTo;
-                  setLeaveTo(null);
-                  if (to) setTimeout(() => router.push(to));
-                })
-              }
-            >
-              Guardar y salir
-            </Button>
-          </DialogFooter>
-        </DialogContent>
+          {properties}
+        </SheetContent>
       </Dialog>
 
       <QrDialog table={qrFor} onClose={() => setQrFor(null)} onRegenerated={setQrFor} />
     </section>
   );
-}
-
-/**
- * Aviso al salir con cambios sin guardar: `beforeunload` para recargar o cerrar, y los links
- * internos se interceptan antes de que Next navegue (DESIGN §10.2).
- */
-function useUnsavedGuard(dirty: boolean, onBlocked: (href: string) => void) {
-  const latest = useRef(onBlocked);
-  useEffect(() => {
-    latest.current = onBlocked;
-  });
-  useEffect(() => {
-    if (!dirty) return;
-    const beforeUnload = (e: BeforeUnloadEvent) => e.preventDefault();
-    const onClick = (e: MouseEvent) => {
-      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
-      const a = (e.target as Element | null)?.closest?.('a[href]');
-      if (!(a instanceof HTMLAnchorElement) || a.target === '_blank') return;
-      const url = new URL(a.href);
-      if (url.origin !== window.location.origin || url.pathname === window.location.pathname)
-        return;
-      e.preventDefault();
-      e.stopPropagation();
-      latest.current(url.pathname + url.search);
-    };
-    window.addEventListener('beforeunload', beforeUnload);
-    document.addEventListener('click', onClick, true);
-    return () => {
-      window.removeEventListener('beforeunload', beforeUnload);
-      document.removeEventListener('click', onClick, true);
-    };
-  }, [dirty]);
 }
 
 function Properties({
@@ -570,11 +576,11 @@ function Properties({
   return (
     <div className="grid gap-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold">Mesa {draft.label}</h2>
+        <h2 className="text-lg font-semibold max-[900px]:sr-only">Mesa {draft.label}</h2>
         <Button
           variant="ghost"
           size="icon"
-          className="size-9"
+          className="size-9 max-[900px]:hidden"
           aria-label={`Quitar la mesa ${draft.label}`}
           onClick={onDelete}
         >
@@ -702,7 +708,18 @@ function Properties({
           Ver QR de esta mesa
         </Button>
       )}
-      <p className="text-xs text-mute">Flechas para mover 10 px (Mayús: 1 px). Supr para quitar.</p>
+      <Button
+        variant="danger"
+        size="sm"
+        className="justify-self-start px-0 min-[901px]:hidden"
+        onClick={onDelete}
+      >
+        <Trash2 aria-hidden />
+        Quitar mesa
+      </Button>
+      <p className="hidden text-xs text-mute min-[901px]:block">
+        Flechas para mover 10 px (Mayús: 1 px). Supr para quitar.
+      </p>
     </div>
   );
 }

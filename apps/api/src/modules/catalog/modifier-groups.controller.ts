@@ -9,9 +9,11 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  UseInterceptors,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { type ModifierGroup, Role } from '@gastro/shared';
+import { InvalidatesCacheInterceptor } from '../../common/cache/invalidates-cache.interceptor';
 import { CurrentUser, type RequestUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import {
@@ -24,6 +26,7 @@ import { ModifierGroupsService } from './modifier-groups.service';
 
 @ApiTags('catalog')
 @ApiBearerAuth()
+@UseInterceptors(InvalidatesCacheInterceptor)
 @Controller()
 export class ModifierGroupsController {
   constructor(private readonly groups: ModifierGroupsService) {}

@@ -1,7 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { type PublicMenu, type QrResolution } from '@gastro/shared';
+import { type PublicMenu, type QrResolution, localParts } from '@gastro/shared';
 import { branchAvailability } from '../../common/branch-availability';
 import { BranchScheduleService } from '../../common/branch-schedule.service';
+import { CacheService } from '../../common/cache/cache.service';
 import { money } from '../../common/money';
 import { type Branch, type Restaurant } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -12,6 +13,7 @@ export class MenuService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly schedule: BranchScheduleService,
+    private readonly cache: CacheService,
   ) {}
 
   async menu(restaurantSlug: string, branchSlug: string): Promise<PublicMenu> {
@@ -38,11 +40,19 @@ export class MenuService {
   ): Promise<PublicMenu> {
     const { restaurant } = branch;
 
-    const [categories, available, status] = await Promise.all([
-      this.categories(restaurant.id, hide),
-      branchAvailability(this.prisma, branch.id),
-      this.schedule.status(branch.id, restaurant.timezone),
+    const now = new Date();
+    const today = localParts(now, restaurant.timezone).date;
+
+    // La sucursal se lee siempre de la base; abierto o cerrado se calcula en cada pedido.
+    const [categories, schedule] = await Promise.all([
+      this.cache.wrap(restaurant.id, `menu:${branch.id}:${hide}`, () =>
+        this.menuCategories(restaurant.id, branch.id, hide),
+      ),
+      this.cache.wrap(restaurant.id, `schedule:${branch.id}:${today}`, () =>
+        this.schedule.load(branch.id, today),
+      ),
     ]);
+    const status = this.schedule.evaluate(schedule, restaurant.timezone, now);
 
     return {
       restaurant: {
@@ -60,47 +70,60 @@ export class MenuService {
         nextOpening: status.nextOpening,
         acceptsTakeaway: branch.acceptsTakeaway && branch.acceptsOnline,
       },
-      categories: categories
-        .map((c) => ({
-          ...c,
-          products: c.products
-            .map((p) => ({ ...p, isAvailable: available(p.id, p.isAvailable) }))
-            .filter((p) => !hide || p.isAvailable),
-        }))
-        .filter((c) => c.products.length > 0)
-        .map((c) => ({
-          id: c.id,
-          name: c.name,
-          description: c.description,
-          products: c.products.map((p) => ({
-            id: p.id,
-            name: p.name,
-            description: p.description,
-            basePrice: money(p.basePrice),
-            imageUrl: p.imageUrl,
-            prepTimeMinutes: p.prepTimeMinutes,
-            isAvailable: p.isAvailable,
-            variants: p.variants.map((v) => ({
-              id: v.id,
-              name: v.name,
-              price: money(v.price),
-              isDefault: v.isDefault,
-            })),
-            modifierGroups: p.modifierGroups.map(({ group: g }) => ({
-              id: g.id,
-              name: g.name,
-              minSelect: g.minSelect,
-              maxSelect: g.maxSelect,
-              options: g.options.map((o) => ({
-                id: o.id,
-                name: o.name,
-                priceDelta: money(o.priceDelta),
-                isAvailable: o.isAvailable,
-              })),
+      categories,
+    };
+  }
+
+  /** Categorías visibles con la disponibilidad de la sucursal ya resuelta. */
+  private async menuCategories(
+    restaurantId: string,
+    branchId: string,
+    hide: boolean,
+  ): Promise<PublicMenu['categories']> {
+    const [categories, available] = await Promise.all([
+      this.categories(restaurantId, hide),
+      branchAvailability(this.prisma, branchId),
+    ]);
+    return categories
+      .map((c) => ({
+        ...c,
+        products: c.products
+          .map((p) => ({ ...p, isAvailable: available(p.id, p.isAvailable) }))
+          .filter((p) => !hide || p.isAvailable),
+      }))
+      .filter((c) => c.products.length > 0)
+      .map((c) => ({
+        id: c.id,
+        name: c.name,
+        description: c.description,
+        products: c.products.map((p) => ({
+          id: p.id,
+          name: p.name,
+          description: p.description,
+          basePrice: money(p.basePrice),
+          imageUrl: p.imageUrl,
+          prepTimeMinutes: p.prepTimeMinutes,
+          isAvailable: p.isAvailable,
+          variants: p.variants.map((v) => ({
+            id: v.id,
+            name: v.name,
+            price: money(v.price),
+            isDefault: v.isDefault,
+          })),
+          modifierGroups: p.modifierGroups.map(({ group: g }) => ({
+            id: g.id,
+            name: g.name,
+            minSelect: g.minSelect,
+            maxSelect: g.maxSelect,
+            options: g.options.map((o) => ({
+              id: o.id,
+              name: o.name,
+              priceDelta: money(o.priceDelta),
+              isAvailable: o.isAvailable,
             })),
           })),
         })),
-    };
+      }));
   }
 
   /** La disponibilidad del producto se resuelve por sucursal después, no en la consulta. */

@@ -8,7 +8,8 @@ import { toast } from 'sonner';
 import { QrDialog, downloadBlob } from '@/components/floor/qr-dialog';
 import { QrPdfButton } from '@/components/floor/qr-pdf-button';
 import { Button } from '@/components/ui/button';
-import { EmptyState, ErrorBanner, Loading, errorMessage } from '@/components/ui/states';
+import { CardGridSkeleton, Skeleton } from '@/components/ui/skeleton';
+import { EmptyState, ErrorBanner, errorMessage } from '@/components/ui/states';
 import { apiBlob } from '@/lib/api-client';
 import { useAreas } from '@/lib/floor';
 import { useCurrentBranch } from '@/lib/branch';
@@ -19,13 +20,14 @@ export function QrGrid({ areaId }: { areaId: string }) {
   const areas = useAreas(branch?.id);
   const [open, setOpen] = useState<DiningTable | null>(null);
 
-  if (areas.isPending) return <Loading />;
+  if (areas.isPending)
+    return <CardGridSkeleton image count={8} className="grid-cols-2 lg:grid-cols-4" />;
   if (areas.error) return <ErrorBanner error={areas.error} />;
   const area = areas.data.find((a) => a.id === areaId);
   if (!area) return <ErrorBanner error={new Error('Este salón no existe o está inactivo.')} />;
 
   return (
-    <section>
+    <section className="enter">
       <header className="mb-5 flex flex-wrap items-start gap-3">
         <div className="grow">
           <h1 className="text-3xl tracking-tight">QR de {area.name}</h1>
@@ -90,9 +92,11 @@ function QrCard({ table, onOpen }: { table: DiningTable; onOpen: () => void }) {
         className="mx-auto mb-2 block aspect-square w-full max-w-[120px] rounded-lg bg-white p-1"
         aria-label={`Ver QR de la mesa ${table.label}`}
       >
-        {src && (
+        {src ? (
           // eslint-disable-next-line @next/next/no-img-element -- blob local del QR
           <img src={src} alt="" className="size-full" />
+        ) : (
+          <Skeleton className="size-full bg-black/8" />
         )}
       </button>
       <b className="font-semibold">Mesa {table.label}</b>

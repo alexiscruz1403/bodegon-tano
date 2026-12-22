@@ -16,7 +16,10 @@ import { PickupDialog } from '@/components/orders/pickup-dialog';
 import { StatusBadge } from '@/components/orders/status-badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, SheetContent } from '@/components/ui/dialog';
-import { EmptyState, ErrorBanner, Loading } from '@/components/ui/states';
+import { RefreshButton } from '@/components/ui/refresh-button';
+import { SegmentedControl } from '@/components/ui/segmented-control';
+import { DetailSkeleton, ListSkeleton } from '@/components/ui/skeleton';
+import { EmptyState, ErrorBanner } from '@/components/ui/states';
 import { formatAgo, formatMoney } from '@/lib/format';
 import { useBranchOrders, useOrder } from '@/lib/orders';
 import { LiveIndicator } from '@/components/ui/live-indicator';
@@ -105,14 +108,14 @@ export function Cashier() {
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  if (!user) return <Loading />;
+  if (!user) return <ListSkeleton />;
 
   const detail = selected.data ? (
     <OrderPanel order={selected.data} role={user.role} />
   ) : selected.isError ? (
     <ErrorBanner error={selected.error} />
   ) : (
-    <Loading />
+    <DetailSkeleton />
   );
 
   return (
@@ -120,11 +123,11 @@ export function Cashier() {
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <h1 className="text-3xl tracking-tight">Caja</h1>
         <LiveIndicator />
+        <RefreshButton className="ml-auto" keys={[['orders']]} />
         {branch && (
           <Dialog open={pickupOpen} onOpenChange={setPickupOpen}>
             <Button
               variant="secondary"
-              className="ml-auto"
               onClick={() => setPickupOpen(true)}
               aria-label="Entregar por código"
             >
@@ -138,7 +141,7 @@ export function Cashier() {
             )}
           </Dialog>
         )}
-        <Button className={cn(!branch && 'ml-auto')} asChild>
+        <Button asChild>
           <Link href="/caja/nuevo" aria-label="Nuevo pedido">
             <Plus aria-hidden />
             <span>
@@ -150,33 +153,27 @@ export function Cashier() {
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(360px,440px)]">
         <div className="min-w-0">
-          <div
-            className="mb-3 grid grid-cols-[repeat(auto-fit,minmax(128px,1fr))] rounded-md bg-sunk p-0.5 text-sm"
-            role="group"
-            aria-label="Filtro"
-          >
-            {FILTERS.map((f) => {
-              const count = all.filter(f.match).length;
-              return (
-                <button
-                  key={f.id}
-                  type="button"
-                  aria-pressed={filter === f.id}
-                  onClick={() => setFilter(f.id)}
-                  className={cn(
-                    'rounded-[7px] px-3 py-2 font-medium whitespace-nowrap text-mute transition-colors sm:py-1.5',
-                    filter === f.id && 'bg-panel text-ink shadow-mise',
-                  )}
-                >
+          <SegmentedControl
+            label="Filtro"
+            className="mb-3 grid grid-cols-[repeat(auto-fit,minmax(128px,1fr))]"
+            itemClassName="whitespace-nowrap max-sm:py-2"
+            value={filter}
+            onChange={setFilter}
+            options={FILTERS.map((f) => ({
+              value: f.id,
+              label: (
+                <>
                   {f.label}
-                  <span className="ml-1.5 tabular-nums opacity-70">{count}</span>
-                </button>
-              );
-            })}
-          </div>
+                  <span className="ml-1.5 tabular-nums opacity-70">
+                    {all.filter(f.match).length}
+                  </span>
+                </>
+              ),
+            }))}
+          />
 
           {list.isPending ? (
-            <Loading />
+            <ListSkeleton rows={6} />
           ) : list.isError ? (
             <ErrorBanner error={list.error} />
           ) : visible.length === 0 ? (
@@ -186,7 +183,7 @@ export function Cashier() {
               </EmptyState>
             </div>
           ) : (
-            <ul className="overflow-hidden rounded-xl bg-panel shadow-mise">
+            <ul className="enter overflow-hidden rounded-xl bg-panel shadow-mise">
               {visible.map((o) => (
                 <OrderRow
                   key={o.id}

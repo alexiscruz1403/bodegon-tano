@@ -18,6 +18,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { errorMessage } from '@/components/ui/states';
 import { formatAgo, formatMoney, formatTime } from '@/lib/format';
 import { useChangeStatus } from '@/lib/orders';
+import { requestLeave } from '@/lib/unsaved';
 import { CancelDialog } from './cancel-dialog';
 import { EditItemsSheet } from './edit-items-sheet';
 import { PaymentDialog } from './payment-dialog';
@@ -172,7 +173,10 @@ export function OrderPanel({ order, role }: { order: OrderDetail; role: Role }) 
       <Dialog open={dialog === 'pay'} onOpenChange={(o) => !o && setDialog(null)}>
         {dialog === 'pay' && <PaymentDialog order={order} onDone={() => setDialog(null)} />}
       </Dialog>
-      <Dialog open={dialog === 'edit'} onOpenChange={(o) => !o && setDialog(null)}>
+      <Dialog
+        open={dialog === 'edit'}
+        onOpenChange={(o) => !o && requestLeave(() => setDialog(null))}
+      >
         {dialog === 'edit' && <EditItemsSheet order={order} onDone={() => setDialog(null)} />}
       </Dialog>
     </article>

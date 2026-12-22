@@ -1,13 +1,22 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { type Category } from '@gastro/shared';
+import { CacheService } from '../../common/cache/cache.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { type CategoryDto, type CategoryUpdateDto } from './dto/catalog.dto';
 
 @Injectable()
 export class CategoriesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly cache: CacheService,
+  ) {}
 
-  async list(restaurantId: string): Promise<Category[]> {
+  list(restaurantId: string): Promise<Category[]> {
+    return this.cache.wrap(restaurantId, 'categories', () => this.load(restaurantId));
+  }
+
+  /** Sin caché: las escrituras responden con lo que acaban de guardar. */
+  private async load(restaurantId: string): Promise<Category[]> {
     const rows = await this.prisma.category.findMany({
       where: { restaurantId },
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
@@ -68,11 +77,11 @@ export class CategoriesService {
         this.prisma.category.update({ where: { id }, data: { sortOrder } }),
       ),
     );
-    return this.list(restaurantId);
+    return this.load(restaurantId);
   }
 
   private async get(restaurantId: string, id: string): Promise<Category> {
-    const found = (await this.list(restaurantId)).find((c) => c.id === id);
+    const found = (await this.load(restaurantId)).find((c) => c.id === id);
     if (!found) throw new NotFoundException('Categoría inexistente.');
     return found;
   }

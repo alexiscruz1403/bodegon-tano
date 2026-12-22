@@ -14,7 +14,10 @@ import {
   tableAriaLabel,
 } from '@/components/floor/table-tile';
 import { LiveIndicator } from '@/components/ui/live-indicator';
-import { EmptyState, ErrorBanner, Loading } from '@/components/ui/states';
+import { RefreshButton } from '@/components/ui/refresh-button';
+import { SegmentedControl } from '@/components/ui/segmented-control';
+import { FloorSkeleton, ListSkeleton } from '@/components/ui/skeleton';
+import { EmptyState, ErrorBanner } from '@/components/ui/states';
 import { useAreas } from '@/lib/floor';
 import { plural } from '@/lib/format';
 import { useCurrentBranch } from '@/lib/branch';
@@ -41,8 +44,17 @@ export function SalonView() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [onlyMine, setOnlyMine] = useState(user?.role === Role.WAITER);
 
-  if (!user || !branch) return <Loading />;
-  if (areas.isPending) return <Loading />;
+  if (!user || !branch || areas.isPending) {
+    return (
+      <section>
+        <h1 className="mb-4 text-3xl tracking-tight">Salón</h1>
+        <div className="min-[901px]:hidden">
+          <ListSkeleton rows={6} avatar />
+        </div>
+        <FloorSkeleton className="hidden min-[901px]:block" />
+      </section>
+    );
+  }
   if (areas.error) return <ErrorBanner error={areas.error} />;
   if (areas.data.length === 0) {
     return (
@@ -79,36 +91,21 @@ export function SalonView() {
         <LiveIndicator />
         <span className="grow" />
         {isWaiter && (
-          <div
-            className="flex rounded-md bg-sunk p-0.5 text-sm"
-            role="group"
-            aria-label="Qué mesas ver"
-          >
-            {(
-              [
-                [false, 'Todas'],
-                [true, 'Mis mesas'],
-              ] as const
-            ).map(([value, label]) => (
-              <button
-                key={label}
-                type="button"
-                aria-pressed={onlyMine === value}
-                onClick={() => setOnlyMine(value)}
-                className={cn(
-                  'rounded-[7px] px-3 py-1.5 font-medium text-mute',
-                  onlyMine === value && 'bg-panel text-ink shadow-mise',
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            label="Qué mesas ver"
+            value={onlyMine ? 'mine' : 'all'}
+            onChange={(v) => setOnlyMine(v === 'mine')}
+            options={[
+              { value: 'all', label: 'Todas' },
+              { value: 'mine', label: 'Mis mesas' },
+            ]}
+          />
         )}
+        <RefreshButton keys={[['floor'], ['orders']]} />
       </header>
 
       {/* Celular: lista con lo urgente arriba; cada mesa abre su pantalla. */}
-      <div className="min-[901px]:hidden">
+      <div className="enter min-[901px]:hidden">
         {listed.length === 0 ? (
           <p className="rounded-xl bg-sunk px-4 py-6 text-center text-sm text-mute">
             No tenés mesas asignadas. Tocá &quot;Todas&quot; para tomar una libre.
@@ -162,7 +159,7 @@ export function SalonView() {
       </div>
 
       {/* Escritorio y tablet: plano + panel de la mesa. */}
-      <div className="hidden gap-5 min-[901px]:grid min-[901px]:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="enter hidden gap-5 min-[901px]:grid min-[901px]:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0">
           {areas.data.length > 1 && (
             <nav aria-label="Salones" className="mb-3 flex flex-wrap gap-1">
@@ -186,7 +183,7 @@ export function SalonView() {
             fit
             width={size.width}
             height={size.height}
-            onBackgroundPointerDown={() => setSelectedId(null)}
+            onBackgroundClick={() => setSelectedId(null)}
           >
             {area.tables.map((t) => {
               const mine = isMine(t, user.id);

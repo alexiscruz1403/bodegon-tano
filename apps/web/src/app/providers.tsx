@@ -3,6 +3,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Toaster } from 'sonner';
+import { UnsavedDialog } from '@/components/unsaved-dialog';
 import { applyTheme, readThemePref, useTheme } from '@/lib/theme';
 
 export function Providers({ children }: { children: ReactNode }) {
@@ -15,6 +16,7 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
       {children}
+      <UnsavedDialog />
       <Toaster
         theme={resolved}
         position="bottom-center"

@@ -26,11 +26,13 @@ import { Button } from '@/components/ui/button';
 import { FieldError } from '@/components/ui/field-error';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Loading, errorMessage } from '@/components/ui/states';
+import { FormSkeleton } from '@/components/ui/skeleton';
+import { errorMessage } from '@/components/ui/states';
 import { Textarea } from '@/components/ui/textarea';
 import { ApiRequestError } from '@/lib/api-client';
 import { formatCents } from '@/lib/format';
 import { usePlaceOrder } from '@/lib/orders';
+import { useUnsavedGuard } from '@/lib/unsaved';
 import { cn } from '@/lib/utils';
 import { cartTotals, selectCart, useCart, useCartHydrated } from '@/stores/cart-store';
 
@@ -43,9 +45,17 @@ const takeawaySchema = z.object({
 });
 type FormValues = { customerName?: string; customerPhone?: string; notes: string };
 
+export function CheckoutSkeleton() {
+  return (
+    <main className="mx-auto min-h-dvh max-w-[560px] bg-panel px-[18px] pt-5 pb-10 sm:my-6 sm:min-h-0 sm:rounded-3xl sm:shadow-mise">
+      <FormSkeleton fields={3} />
+    </main>
+  );
+}
+
 export function CheckoutForm({ menu }: { menu: PublicMenu }) {
   // El carrito vive en localStorage: el formulario se arma recién con él cargado.
-  return useCartHydrated() ? <Checkout menu={menu} /> : <Loading />;
+  return useCartHydrated() ? <Checkout menu={menu} /> : <CheckoutSkeleton />;
 }
 
 function Checkout({ menu }: { menu: PublicMenu }) {
@@ -76,11 +86,19 @@ function Checkout({ menu }: { menu: PublicMenu }) {
   const {
     register,
     handleSubmit,
-    formState: { errors },
+    reset,
+    formState: { errors, isDirty },
   } = useForm<FormValues>({
     resolver: zodResolver(table ? tableSchema : takeawaySchema) as Resolver<FormValues>,
     mode: 'onTouched',
     defaultValues: { customerName: '', customerPhone: '', notes: '' },
+  });
+
+  // El carrito ya queda guardado en el navegador: se avisa solo por los datos escritos acá.
+  useUnsavedGuard({
+    dirty: isDirty && !placed,
+    onDiscard: () => reset(),
+    description: 'El pedido no se envió y vas a tener que volver a escribir tus datos.',
   });
 
   const submit = handleSubmit((values) => {

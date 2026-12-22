@@ -7,15 +7,16 @@ en el grupo `docker`, sin necesidad de `sudo`):
                     ┌──────────── red Docker "portfolio" ─────────────┐
 internet ─ 80/443 ─ │ portfolio-caddy ─┬─ gastronomico-web:3000        │
                     │                  └─ gastronomico-api:4000 ─┐     │
-                    │ portfolio-postgres:5432 ◄─────────────────┘     │
-                    └─────────────────────────────────────────────────┘
+                    │ portfolio-postgres:5432 ◄─────────────────┤     │
+                    └───────────────────────────────────────────│─────┘
+                      red interna "cache": gastronomico-redis ◄─┘
 ```
 
 | Pieza            | Archivo                                    | Qué es                                                                        |
 | ---------------- | ------------------------------------------ | ----------------------------------------------------------------------------- |
 | Infra compartida | `deploy/infra/docker-compose.yml`          | Caddy (HTTPS automático) y PostgreSQL 17.6, proyecto Compose `portfolio`      |
 | Sitios           | `deploy/caddy/gastronomico.caddy`          | Bloque de Caddy del proyecto; el deploy lo copia a `~/portfolio/infra/sites/` |
-| Proyecto         | `deploy/docker-compose.yml` + `Dockerfile` | Imágenes `api`, `web` y `migrate`                                             |
+| Proyecto         | `deploy/docker-compose.yml` + `Dockerfile` | Imágenes `api`, `web` y `migrate`, y Redis para la caché                      |
 
 ## Archivos en la VPS (fuera de git, `chmod 600`)
 
@@ -65,6 +66,32 @@ y ejecuta `deploy/deploy.sh`. En el repo de GitHub, environment `production`:
 - **Secret** `VPS_SSH_KEY`: clave privada dedicada a Actions (su pública en `~/.ssh/authorized_keys` de `deploy`).
 - **Variables**: `VPS_HOST`, `VPS_USER=deploy`, `VPS_SSH_FINGERPRINT` (huella ECDSA del host),
   `PUBLIC_URL=https://gastronomico.alexis-cruz.website` y `DEPLOY_ENABLED=true`.
+
+## Caché (Redis)
+
+El servicio `redis` es solo de este proyecto: red interna sin salida a internet, sin puertos publicados, 64 MB y sin
+persistencia. `REDIS_URL` ya está en `deploy/docker-compose.yml`, no hay que tocar `api.env`. Si se cae, la API sigue
+leyendo de PostgreSQL. Para vaciarla a mano (por ejemplo, después de tocar la base por SQL):
+
+```bash
+bash deploy/app.sh exec redis redis-cli FLUSHALL
+```
+
+## Datos demo
+
+El deploy corre las migraciones pero **no** el seed. Si el seed suma datos (una sucursal o un usuario), en la VPS
+aparecen recién al volver a correrlo. Síntoma típico: un usuario del README que no puede entrar.
+
+**El seed borra y vuelve a crear el restaurante demo**: se pierden los pedidos, los cambios hechos a mano y los QR
+impresos. Primero, el backup:
+
+```bash
+bash deploy/backup.sh
+bash deploy/app.sh run --rm migrate pnpm exec prisma db seed
+```
+
+El login muestra los botones "Entrar como" si `SEED_DEMO_PASSWORD` está en `api.env`: `deploy/app.sh` la pasa al
+construir la web. Cualquier visitante puede entrar como administrador y cambiar los datos; se recuperan con el seed.
 
 ## Backups
 

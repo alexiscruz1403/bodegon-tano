@@ -15,7 +15,7 @@ export function FloorCanvas({
   fit = false,
   className,
   canvasRef,
-  onBackgroundPointerDown,
+  onBackgroundClick,
   children,
 }: {
   width: number;
@@ -23,7 +23,7 @@ export function FloorCanvas({
   fit?: boolean;
   className?: string;
   canvasRef?: Ref<HTMLDivElement>;
-  onBackgroundPointerDown?: () => void;
+  onBackgroundClick?: () => void;
   children: ReactNode;
 }) {
   const outer = useRef<HTMLDivElement>(null);
@@ -52,10 +52,11 @@ export function FloorCanvas({
             transform: fit && scale !== 1 ? `scale(${scale})` : undefined,
             backgroundImage: 'radial-gradient(var(--line2) 1px, transparent 1px)',
             backgroundSize: `${FLOOR_DOT_GRID}px ${FLOOR_DOT_GRID}px`,
-            touchAction: 'none',
+            // El dedo desplaza la pantalla y el lienzo; cada mesa decide si se arrastra.
+            touchAction: 'manipulation',
           }}
-          onPointerDown={(e) => {
-            if (e.target === e.currentTarget) onBackgroundPointerDown?.();
+          onClick={(e) => {
+            if (e.target === e.currentTarget) onBackgroundClick?.();
           }}
         >
           {children}

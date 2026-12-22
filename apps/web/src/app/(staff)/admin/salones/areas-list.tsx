@@ -10,15 +10,19 @@ import { toast } from 'sonner';
 import { QrPdfButton } from '@/components/floor/qr-pdf-button';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogClose, DialogContent, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog';
 import { FieldError } from '@/components/ui/field-error';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { EmptyState, ErrorBanner, Loading, errorMessage } from '@/components/ui/states';
+import { RefreshButton } from '@/components/ui/refresh-button';
+import { ListSkeleton } from '@/components/ui/skeleton';
+import { EmptyState, ErrorBanner, errorMessage } from '@/components/ui/states';
 import { Switch } from '@/components/ui/switch';
 import { useAreas, useCreateArea, useUpdateArea } from '@/lib/floor';
 import { plural } from '@/lib/format';
 import { useCurrentBranch } from '@/lib/branch';
+import { saveForm, useUnsavedGuard } from '@/lib/unsaved';
+import { cn } from '@/lib/utils';
 
 type Editing = { area?: DiningArea };
 
@@ -29,8 +33,6 @@ export function AreasList() {
   const [editing, setEditing] = useState<Editing | null>(null);
 
   if (!branch) return <ErrorBanner error={new Error('No tenés una sucursal asignada.')} />;
-  if (areas.isPending) return <Loading />;
-  if (areas.error) return <ErrorBanner error={areas.error} />;
 
   return (
     <section className="max-w-[760px]">
@@ -41,7 +43,8 @@ export function AreasList() {
             Sucursal {branch.name}. Ubicá las mesas en el plano y descargá sus QR.
           </p>
         </div>
-        {areas.data.some((a) => a.isActive && a.tables.length > 0) && (
+        <RefreshButton keys={[['floor']]} />
+        {areas.data?.some((a) => a.isActive && a.tables.length > 0) && (
           <QrPdfButton branchId={branch.id} filename={`qr-mesas-${branch.name}.pdf`}>
             QR de todas las mesas
           </QrPdfButton>
@@ -52,7 +55,11 @@ export function AreasList() {
         </Button>
       </header>
 
-      {areas.data.length === 0 ? (
+      {areas.isPending ? (
+        <ListSkeleton rows={3} />
+      ) : areas.error ? (
+        <ErrorBanner error={areas.error} />
+      ) : areas.data.length === 0 ? (
         <EmptyState
           icon={LayoutGrid}
           title="Todavía no hay salones"
@@ -67,76 +74,115 @@ export function AreasList() {
           &quot;Terraza&quot;.
         </EmptyState>
       ) : (
-        <div className="overflow-x-auto rounded-xl bg-panel shadow-mise">
-          <table className="w-full text-sm">
-            <thead className="text-left text-xs text-mute">
-              <tr className="border-b">
-                <th className="px-3 py-2 font-medium">Salón</th>
-                <th className="px-3 py-2 text-right font-medium">Mesas</th>
-                <th className="px-3 py-2 text-right font-medium">Capacidad</th>
-                <th className="px-3 py-2 font-medium">Estado</th>
-                <th className="px-3 py-2">
-                  <span className="sr-only">Acciones</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {areas.data.map((area) => {
-                const capacity = area.tables.reduce((n, t) => n + t.capacity, 0);
-                const occupied = area.tables.filter((t) => t.status === 'OCCUPIED').length;
-                return (
+        <>
+          <ul className="enter grid gap-2 lg:hidden">
+            {areas.data.map((area) => (
+              <li key={area.id} className="rounded-xl bg-panel p-4 shadow-mise">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="font-semibold">{area.name}</p>
+                    <p className="text-sm text-mute">
+                      {plural(area.tables.length, 'mesa')}, {plural(capacityOf(area), 'persona')}
+                    </p>
+                  </div>
+                  <AreaStatus area={area} />
+                </div>
+                <AreaActions
+                  area={area}
+                  className="mt-3 border-t pt-3"
+                  onEdit={() => setEditing({ area })}
+                />
+              </li>
+            ))}
+          </ul>
+          <div className="enter relative hidden overflow-x-auto rounded-xl bg-panel shadow-mise lg:block">
+            <table className="w-full text-sm">
+              <thead className="text-left text-xs text-mute">
+                <tr className="border-b">
+                  <th className="px-3 py-2 font-medium">Salón</th>
+                  <th className="px-3 py-2 text-right font-medium">Mesas</th>
+                  <th className="px-3 py-2 text-right font-medium">Capacidad</th>
+                  <th className="px-3 py-2 font-medium">Estado</th>
+                  <th className="px-3 py-2">
+                    <span className="sr-only">Acciones</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {areas.data.map((area) => (
                   <tr key={area.id} className="border-b last:border-b-0">
                     <td className="px-3 py-2.5 font-semibold">{area.name}</td>
                     <td className="px-3 py-2.5 text-right tabular-nums">{area.tables.length}</td>
                     <td className="px-3 py-2.5 text-right tabular-nums">
-                      {plural(capacity, 'persona')}
+                      {plural(capacityOf(area), 'persona')}
                     </td>
                     <td className="px-3 py-2.5">
-                      {area.isActive ? (
-                        <Badge tone="ok">
-                          {occupied > 0 ? `${plural(occupied, 'ocupada')}` : 'Activo'}
-                        </Badge>
-                      ) : (
-                        <Badge>Inactivo</Badge>
-                      )}
+                      <AreaStatus area={area} />
                     </td>
                     <td className="px-2 py-1.5">
-                      <span className="flex justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="size-9"
-                          aria-label={`Editar ${area.name}`}
-                          onClick={() => setEditing({ area })}
-                        >
-                          <Pencil aria-hidden />
-                        </Button>
-                        {area.isActive && (
-                          <>
-                            <Button asChild variant="ghost" size="sm">
-                              <Link href={`/admin/salones/${area.id}/qr`}>
-                                <QrCode aria-hidden />
-                                QR
-                              </Link>
-                            </Button>
-                            <Button asChild variant="secondary" size="sm">
-                              <Link href={`/admin/salones/${area.id}/editor`}>Editar plano</Link>
-                            </Button>
-                          </>
-                        )}
-                      </span>
+                      <AreaActions
+                        area={area}
+                        className="justify-end"
+                        onEdit={() => setEditing({ area })}
+                      />
                     </td>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
       <p className="mt-3 text-xs text-mute">Un salón con mesas ocupadas no se puede desactivar.</p>
 
       <AreaDialog branchId={branch.id} editing={editing} onClose={() => setEditing(null)} />
     </section>
+  );
+}
+
+const capacityOf = (area: DiningArea) => area.tables.reduce((n, t) => n + t.capacity, 0);
+
+function AreaStatus({ area }: { area: DiningArea }) {
+  if (!area.isActive) return <Badge>Inactivo</Badge>;
+  const occupied = area.tables.filter((t) => t.status === 'OCCUPIED').length;
+  return <Badge tone="ok">{occupied > 0 ? plural(occupied, 'ocupada') : 'Activo'}</Badge>;
+}
+
+/** Acciones de un salón; las comparten la tarjeta (mobile) y la fila (escritorio). */
+function AreaActions({
+  area,
+  className,
+  onEdit,
+}: {
+  area: DiningArea;
+  className?: string;
+  onEdit: () => void;
+}) {
+  return (
+    <span className={cn('flex items-center gap-1', className)}>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="size-9"
+        aria-label={`Editar ${area.name}`}
+        onClick={onEdit}
+      >
+        <Pencil aria-hidden />
+      </Button>
+      {area.isActive && (
+        <>
+          <Button asChild variant="ghost" size="sm">
+            <Link href={`/admin/salones/${area.id}/qr`}>
+              <QrCode aria-hidden />
+              QR
+            </Link>
+          </Button>
+          <Button asChild variant="secondary" size="sm" className="ml-auto lg:ml-0">
+            <Link href={`/admin/salones/${area.id}/editor`}>Editar plano</Link>
+          </Button>
+        </>
+      )}
+    </span>
   );
 }
 
@@ -157,28 +203,41 @@ function AreaDialog({
     register,
     control,
     handleSubmit,
-    formState: { errors },
+    reset,
+    formState: { errors, isDirty },
   } = useForm<AreaInput>({
     resolver: zodResolver(areaInputSchema),
     values: { name: area?.name ?? '', isActive: area?.isActive ?? true },
   });
 
-  const onSubmit = handleSubmit((body) => {
-    const done = {
-      onSuccess: (a: DiningArea) => {
-        toast.success(area ? `${a.name} guardado` : `${a.name} creado`);
-        onClose();
-      },
-      onError: (e: unknown) => toast.error(errorMessage(e)),
-    };
-    if (area) update.mutate({ id: area.id, ...body }, done);
-    else create.mutate(body, done);
+  const close = () => {
+    reset();
+    onClose();
+  };
+  const submit = async (body: AreaInput) => {
+    try {
+      const saved = area
+        ? await update.mutateAsync({ id: area.id, ...body })
+        : await create.mutateAsync(body);
+      toast.success(area ? `${saved.name} guardado` : `${saved.name} creado`);
+    } catch (e) {
+      toast.error(errorMessage(e));
+      return false;
+    }
+    close();
+    return true;
+  };
+  const leave = useUnsavedGuard({
+    dirty: editing !== null && isDirty,
+    onSave: saveForm(handleSubmit, submit),
+    onDiscard: close,
+    description: area ? `Editaste ${area.name}.` : 'El salón no se creó.',
   });
 
   return (
-    <Dialog open={editing !== null} onOpenChange={(o) => !o && onClose()}>
+    <Dialog open={editing !== null} onOpenChange={(o) => !o && leave(close)}>
       <DialogContent title={area ? `Editar ${area.name}` : 'Nuevo salón'}>
-        <form onSubmit={onSubmit} noValidate className="mt-4 grid gap-4">
+        <form onSubmit={handleSubmit(submit)} noValidate className="mt-4 grid gap-4">
           <div>
             <Label htmlFor="area-name">Nombre</Label>
             <Input
@@ -206,11 +265,9 @@ function AreaDialog({
             )}
           />
           <DialogFooter>
-            <DialogClose asChild>
-              <Button type="button" variant="ghost">
-                Cancelar
-              </Button>
-            </DialogClose>
+            <Button type="button" variant="ghost" onClick={close}>
+              Cancelar
+            </Button>
             <Button type="submit" disabled={pending}>
               {pending && <Loader2 className="animate-spin" aria-hidden />}
               {area ? 'Guardar' : 'Crear salón'}

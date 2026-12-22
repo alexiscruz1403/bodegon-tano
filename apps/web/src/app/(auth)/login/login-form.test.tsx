@@ -94,4 +94,24 @@ describe('LoginForm', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Mostrar contraseña' }));
     expect(input).toHaveAttribute('type', 'text');
   });
+
+  it('sin contraseña demo no ofrece entrar por rol', () => {
+    vi.stubEnv('NEXT_PUBLIC_DEMO_PASSWORD', '');
+    render(<LoginForm />, { wrapper });
+    expect(screen.queryByRole('button', { name: /^Entrar como/ })).not.toBeInTheDocument();
+    vi.unstubAllEnvs();
+  });
+
+  it('"Entrar como" inicia sesión con el usuario demo de ese rol', async () => {
+    vi.stubEnv('NEXT_PUBLIC_DEMO_PASSWORD', 'demo-de-prueba');
+    render(<LoginForm />, { wrapper });
+    expect(screen.getAllByRole('button', { name: /^Entrar como/ })).toHaveLength(4);
+    await userEvent.click(screen.getByRole('button', { name: 'Entrar como Cocina' }));
+    const call = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/auth/login'));
+    expect(JSON.parse(String((call![1] as RequestInit).body))).toEqual({
+      email: 'cocina@almacentano.demo',
+      password: 'demo-de-prueba',
+    });
+    vi.unstubAllEnvs();
+  });
 });

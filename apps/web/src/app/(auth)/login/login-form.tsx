@@ -2,7 +2,18 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { type LoginInput, ROLE_HOME, canAccessRoute, loginSchema } from '@gastro/shared';
-import { CircleAlert, Clock, Eye, EyeOff, Loader2, Lock } from 'lucide-react';
+import {
+  ChefHat,
+  CircleAlert,
+  Clock,
+  Eye,
+  EyeOff,
+  Loader2,
+  Lock,
+  Receipt,
+  ShieldCheck,
+  UtensilsCrossed,
+} from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -31,6 +42,14 @@ function errorBanner(error: unknown) {
   return { icon: CircleAlert, tone: 'bad', text: 'Algo salió mal. Probá de nuevo.' };
 }
 
+/** Usuarios del seed, uno por rol. */
+const DEMO_USERS = [
+  { label: 'Administración', email: 'admin@almacentano.demo', icon: ShieldCheck },
+  { label: 'Caja', email: 'caja@almacentano.demo', icon: Receipt },
+  { label: 'Mozo', email: 'mozo@almacentano.demo', icon: UtensilsCrossed },
+  { label: 'Cocina', email: 'cocina@almacentano.demo', icon: ChefHat },
+];
+
 export function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
@@ -56,6 +75,9 @@ export function LoginForm() {
   const banner = login.isError ? errorBanner(login.error) : null;
   const credentialsError = login.error instanceof ApiRequestError && login.error.status === 401;
   const busy = login.isPending || login.isSuccess;
+
+  // Solo en la demo: la contraseña va en el código público de la página, a propósito.
+  const demoPassword = process.env.NEXT_PUBLIC_DEMO_PASSWORD;
 
   return (
     <form onSubmit={onSubmit} noValidate className="w-full max-w-[360px]">
@@ -136,6 +158,28 @@ export function LoginForm() {
         {busy && <Loader2 className="animate-spin" aria-hidden />}
         {busy ? 'Entrando…' : 'Entrar'}
       </Button>
+
+      {demoPassword && (
+        <fieldset disabled={busy} className="mt-7 border-t pt-5">
+          <legend className="sr-only">Probar la demo</legend>
+          <p className="mb-2.5 text-sm text-mute">Probá la demo sin registrarte. Entrar como:</p>
+          <div className="grid grid-cols-2 gap-2">
+            {DEMO_USERS.map(({ label, email, icon: Icon }) => (
+              <Button
+                key={email}
+                type="button"
+                variant="secondary"
+                className="justify-start"
+                aria-label={`Entrar como ${label}`}
+                onClick={() => login.mutate({ email, password: demoPassword })}
+              >
+                <Icon aria-hidden />
+                {label}
+              </Button>
+            ))}
+          </div>
+        </fieldset>
+      )}
     </form>
   );
 }

@@ -6,7 +6,9 @@ import { useRouter } from 'next/navigation';
 import { TablePanel } from '@/components/floor/table-panel';
 import { Button } from '@/components/ui/button';
 import { LiveIndicator } from '@/components/ui/live-indicator';
-import { ErrorBanner, Loading } from '@/components/ui/states';
+import { RefreshButton } from '@/components/ui/refresh-button';
+import { DetailSkeleton } from '@/components/ui/skeleton';
+import { ErrorBanner } from '@/components/ui/states';
 import { useAreas } from '@/lib/floor';
 import { useNow } from '@/lib/use-now';
 import { useCurrentBranch } from '@/lib/branch';
@@ -20,13 +22,12 @@ export function TablePage({ id }: { id: string }) {
   const areas = useAreas(branch?.id, { live: true });
   const now = useNow(30_000);
 
-  if (!user || !branch) return <Loading />;
-  if (areas.isPending) return <Loading />;
+  if (!user || !branch || areas.isPending) return <DetailSkeleton />;
   if (areas.error) return <ErrorBanner error={areas.error} />;
   const table = areas.data.flatMap((a) => a.tables).find((t) => t.id === id);
 
   return (
-    <section className="mx-auto max-w-[520px]">
+    <section className="enter mx-auto max-w-[520px]">
       <div className="mb-4 flex items-center gap-2">
         <Button variant="ghost" size="icon" asChild>
           <Link href="/salon" aria-label="Volver al salón">
@@ -35,6 +36,7 @@ export function TablePage({ id }: { id: string }) {
         </Button>
         <span className="grow" />
         <LiveIndicator />
+        <RefreshButton keys={[['floor'], ['orders']]} />
       </div>
       {table ? (
         <TablePanel

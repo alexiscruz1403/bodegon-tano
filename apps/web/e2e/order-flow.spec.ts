@@ -16,7 +16,7 @@ async function staff(browser: Browser, email: string, home: string): Promise<Pag
   await page.goto(`/login?next=${encodeURIComponent(home)}`);
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Contraseña', { exact: true }).fill(PASSWORD);
-  await page.getByRole('button', { name: 'Entrar' }).click();
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
   await page.waitForURL(`**${home}`);
   return page;
 }

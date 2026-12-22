@@ -25,7 +25,7 @@ echo "→ Migraciones"
 app run --rm migrate
 
 echo "→ API y web"
-app up -d --wait --remove-orphans api web
+app up -d --wait --remove-orphans redis api web
 
 echo "→ Caddy"
 install -m 644 deploy/caddy/gastronomico.caddy "$PORTFOLIO_DIR/infra/sites/gastronomico.caddy"
