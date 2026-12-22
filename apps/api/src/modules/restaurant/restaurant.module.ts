@@ -6,10 +6,12 @@ import {
   Module,
   NotFoundException,
   Patch,
+  UseInterceptors,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { type RestaurantSettings, Role, restaurantUpdateSchema } from '@gastro/shared';
 import { createZodDto } from 'nestjs-zod';
+import { InvalidatesCacheInterceptor } from '../../common/cache/invalidates-cache.interceptor';
 import { CurrentUser, type RequestUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -47,6 +49,7 @@ export class RestaurantService {
 @ApiTags('restaurant')
 @ApiBearerAuth()
 @Roles(Role.ADMIN)
+@UseInterceptors(InvalidatesCacheInterceptor)
 @Controller('restaurant')
 export class RestaurantController {
   constructor(private readonly restaurant: RestaurantService) {}

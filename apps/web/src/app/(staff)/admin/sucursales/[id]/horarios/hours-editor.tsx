@@ -16,11 +16,13 @@ import { type FormEvent, useState } from 'react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogClose, DialogContent, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog';
 import { FieldError } from '@/components/ui/field-error';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { ErrorBanner, Loading, errorMessage } from '@/components/ui/states';
+import { RefreshButton } from '@/components/ui/refresh-button';
+import { FormSkeleton, ListSkeleton } from '@/components/ui/skeleton';
+import { ErrorBanner, errorMessage } from '@/components/ui/states';
 import { Switch } from '@/components/ui/switch';
 import {
   useAddClosure,
@@ -30,6 +32,7 @@ import {
   useRemoveClosure,
   useSaveOpeningHours,
 } from '@/lib/branches';
+import { useUnsavedGuard } from '@/lib/unsaved';
 import { cn } from '@/lib/utils';
 
 type Slot = Omit<OpeningHourInput, 'dayOfWeek'>;
@@ -66,32 +69,45 @@ export function HoursEditor({ branchId }: { branchId: string }) {
   const week = draft ?? (hours.data ? toWeek(hours.data) : null);
   const dirty = draft !== null;
 
-  if (branch.isPending || hours.isPending || !week) return <Loading />;
+  const onSave = async () => {
+    if (!week) return false;
+    const parsed = openingHoursSchema.safeParse({ hours: fromWeek(week) });
+    if (!parsed.success) {
+      setError('Revisá las franjas: cada una tiene que abrir y cerrar a horas distintas.');
+      return false;
+    }
+    try {
+      await save.mutateAsync(parsed.data);
+    } catch (e) {
+      toast.error(errorMessage(e));
+      return false;
+    }
+    setDraft(null);
+    toast.success('Horario guardado');
+    return true;
+  };
+  const discard = () => {
+    setDraft(null);
+    setError(null);
+  };
+  useUnsavedGuard({
+    dirty,
+    onSave,
+    onDiscard: discard,
+    description: 'Cambiaste el horario semanal.',
+  });
+
   if (branch.error) return <ErrorBanner error={branch.error} />;
   if (hours.error) return <ErrorBanner error={hours.error} />;
+  if (branch.isPending || hours.isPending || !week) return <FormSkeleton fields={7} />;
 
   const update = (day: number, slots: Slot[]) => {
     setDraft({ ...week, [day]: slots });
     setError(null);
   };
 
-  const onSave = () => {
-    const parsed = openingHoursSchema.safeParse({ hours: fromWeek(week) });
-    if (!parsed.success) {
-      setError('Revisá las franjas: cada una tiene que abrir y cerrar a horas distintas.');
-      return;
-    }
-    save.mutate(parsed.data, {
-      onSuccess: () => {
-        setDraft(null);
-        toast.success('Horario guardado');
-      },
-      onError: (e) => toast.error(errorMessage(e)),
-    });
-  };
-
   return (
-    <section className="max-w-[760px]">
+    <section className="enter max-w-[760px]">
       <Button asChild variant="ghost" size="sm" className="mb-2 -ml-2">
         <Link href="/admin/sucursales">
           <ChevronLeft aria-hidden />
@@ -110,6 +126,7 @@ export function HoursEditor({ branchId }: { branchId: string }) {
         ) : (
           <Badge tone="warn">Cerrada ahora</Badge>
         )}
+        <RefreshButton className="-mt-1.5" keys={[['branches']]} />
       </header>
 
       <div className="rounded-xl bg-panel p-4 shadow-mise sm:p-5">
@@ -137,11 +154,11 @@ export function HoursEditor({ branchId }: { branchId: string }) {
         )}
         <div className="mt-4 flex justify-end gap-2">
           {dirty && (
-            <Button variant="ghost" onClick={() => setDraft(null)}>
+            <Button variant="ghost" onClick={discard}>
               Descartar cambios
             </Button>
           )}
-          <Button onClick={onSave} disabled={!dirty || save.isPending}>
+          <Button onClick={() => void onSave()} disabled={!dirty || save.isPending}>
             {save.isPending && <Loader2 className="animate-spin" aria-hidden />}
             Guardar horario
           </Button>
@@ -169,7 +186,7 @@ function DayRow({
   const last = slots.at(-1);
 
   return (
-    <li className="grid grid-cols-[96px_auto_minmax(0,1fr)] items-start gap-3 py-3">
+    <li className="grid grid-cols-[1fr_auto] items-start gap-3 py-3 sm:grid-cols-[96px_auto_minmax(0,1fr)]">
       <b className="pt-2 text-sm">{label}</b>
       <Switch
         className="mt-2"
@@ -177,7 +194,7 @@ function DayRow({
         aria-label={`Abre el ${label.toLowerCase()}`}
         onCheckedChange={(on) => onChange(on ? [DEFAULT_SLOT] : [])}
       />
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 max-sm:col-span-2">
         {!open && <span className="pt-2 text-sm text-mute">Cerrado</span>}
         {slots.map((s, i) => (
           <span
@@ -238,39 +255,66 @@ function DayRow({
   );
 }
 
-/** Vista de la semana de 06 a 06 para ver huecos de un vistazo. */
+/** Marcas cada 2 horas, de 06 a 06. */
+const HOUR_MARKS = Array.from({ length: 13 }, (_, i) => i * 2);
+
+/**
+ * Vista de la semana de 06 a 06 para ver huecos de un vistazo. En pantallas angostas se desplaza
+ * hacia los costados y el día queda fijo a la izquierda.
+ */
 function WeekBars({ week }: { week: Week }) {
   const START = 6 * 60;
   const pct = (m: number) => (((m - START + 1440) % 1440) / 1440) * 100;
+  const day =
+    'sticky left-0 z-10 flex w-10 shrink-0 items-center self-stretch bg-panel text-xs text-mute';
   return (
-    <div className="mt-4 grid gap-1.5" aria-hidden>
-      {WEEK_ORDER.map((day) => (
-        <div key={day} className="grid grid-cols-[36px_minmax(0,1fr)] items-center gap-2">
-          <span className="text-xs text-mute">{DAY_LABEL[day]!.slice(0, 3)}</span>
-          <div className="relative h-2.5 rounded-full bg-sunk">
-            {week[day]!.map((s, i) => {
-              const from = pct(timeToMinutes(s.opensAt));
-              let to = pct(timeToMinutes(s.closesAt));
-              if (to <= from) to = 100;
-              return (
-                <i
-                  key={i}
-                  className="absolute inset-y-0 rounded-full bg-acc"
-                  style={{ left: `${from}%`, width: `${to - from}%` }}
-                />
-              );
-            })}
+    <div className="mt-4 overflow-x-auto" aria-hidden data-testid="week-bars">
+      <div className="min-w-[560px] pr-3">
+        <div className="relative">
+          {/* Líneas guía, detrás de las barras. */}
+          <div className="absolute inset-y-0 right-0 left-10">
+            {HOUR_MARKS.map((h) => (
+              <i
+                key={h}
+                className="absolute inset-y-0 border-l border-line"
+                style={{ left: `${(h / 24) * 100}%` }}
+              />
+            ))}
           </div>
+          {WEEK_ORDER.map((d) => (
+            <div key={d} className="flex h-6 items-center">
+              <span className={day}>{DAY_LABEL[d]!.slice(0, 3)}</span>
+              <div className="relative h-2.5 grow rounded-full bg-sunk/70">
+                {week[d]!.map((s, i) => {
+                  const from = pct(timeToMinutes(s.opensAt));
+                  let to = pct(timeToMinutes(s.closesAt));
+                  if (to <= from) to = 100;
+                  return (
+                    <i
+                      key={i}
+                      className="absolute inset-y-0 rounded-full bg-acc"
+                      style={{ left: `${from}%`, width: `${to - from}%` }}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </div>
-      ))}
-      <div className="grid grid-cols-[36px_minmax(0,1fr)] gap-2">
-        <span />
-        <div className="flex justify-between text-[11px] text-faint tabular-nums">
-          <span>06</span>
-          <span>12</span>
-          <span>18</span>
-          <span>00</span>
-          <span>06</span>
+        <div className="flex h-5">
+          <span className={day} />
+          <div className="relative grow text-[11px] text-mute tabular-nums">
+            {HOUR_MARKS.map((h) => (
+              <span
+                key={h}
+                // La primera no se centra: la taparía la columna fija de los días.
+                className={cn('absolute top-1', h > 0 && '-translate-x-1/2')}
+                style={{ left: `${(h / 24) * 100}%` }}
+              >
+                {String((h + 6) % 24).padStart(2, '0')}
+              </span>
+            ))}
+          </div>
         </div>
       </div>
     </div>
@@ -295,7 +339,7 @@ function Closures({ branchId }: { branchId: string }) {
         Feriados o vacaciones. Tienen prioridad sobre el horario semanal.
       </p>
       {closures.isPending ? (
-        <Loading />
+        <ListSkeleton rows={2} />
       ) : closures.error ? (
         <ErrorBanner error={closures.error} />
       ) : closures.data.length === 0 ? (
@@ -351,24 +395,35 @@ function ClosureDialog({
     onClose();
   };
 
-  const onSubmit = (e: FormEvent) => {
-    e.preventDefault();
+  const submit = async () => {
     const parsed = closureInputSchema.safeParse({ date, reason });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? 'Revisá los datos.');
-      return;
+      return false;
     }
-    add.mutate(parsed.data, {
-      onSuccess: () => {
-        toast.success('Cierre agregado');
-        close();
-      },
-      onError: (err) => setError(errorMessage(err)),
-    });
+    try {
+      await add.mutateAsync(parsed.data);
+    } catch (err) {
+      setError(errorMessage(err));
+      return false;
+    }
+    toast.success('Cierre agregado');
+    close();
+    return true;
   };
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    void submit();
+  };
+  const leave = useUnsavedGuard({
+    dirty: open && (date !== '' || reason !== ''),
+    onSave: submit,
+    onDiscard: close,
+    description: 'El cierre no se agregó.',
+  });
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && close()}>
+    <Dialog open={open} onOpenChange={(o) => !o && leave(close)}>
       <DialogContent
         title="Agregar cierre"
         description="Ese día la carta muestra el local cerrado con el motivo."
@@ -396,11 +451,9 @@ function ClosureDialog({
           </div>
           <FieldError message={error ?? undefined} />
           <DialogFooter>
-            <DialogClose asChild>
-              <Button type="button" variant="ghost">
-                Cancelar
-              </Button>
-            </DialogClose>
+            <Button type="button" variant="ghost" onClick={close}>
+              Cancelar
+            </Button>
             <Button type="submit" disabled={add.isPending}>
               {add.isPending && <Loader2 className="animate-spin" aria-hidden />}
               Agregar cierre

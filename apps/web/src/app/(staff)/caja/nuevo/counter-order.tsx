@@ -14,7 +14,9 @@ import { Button } from '@/components/ui/button';
 import { FieldError } from '@/components/ui/field-error';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { ErrorBanner, Loading, errorMessage } from '@/components/ui/states';
+import { SegmentedControl } from '@/components/ui/segmented-control';
+import { MenuSkeleton } from '@/components/ui/skeleton';
+import { ErrorBanner, errorMessage } from '@/components/ui/states';
 import { Textarea } from '@/components/ui/textarea';
 import { ApiRequestError } from '@/lib/api-client';
 import { useAreas } from '@/lib/floor';
@@ -22,8 +24,14 @@ import { formatCents } from '@/lib/format';
 import { useCreateStaffOrder, useStaffMenu } from '@/lib/orders';
 import { useCurrentBranch } from '@/lib/branch';
 import { useSession } from '@/lib/session';
+import { useUnsavedGuard } from '@/lib/unsaved';
 import { cn } from '@/lib/utils';
 import { cartTotals } from '@/stores/cart-store';
+
+const TYPES: { value: OrderType; label: string }[] = [
+  { value: 'DINE_IN', label: 'En el salón' },
+  { value: 'TAKEAWAY', label: 'Para llevar' },
+];
 
 /**
  * Pedido de mostrador o de salón cargado por el personal: nace confirmado (RF-ORD-02). Con
@@ -107,11 +115,24 @@ export function CounterOrder({
     );
   };
 
-  if (!user || menu.isPending) return <Loading />;
+  // Sin "Guardar": guardar sería mandar el pedido a cocina.
+  useUnsavedGuard({
+    dirty:
+      !create.isSuccess &&
+      (draft.lines.length > 0 || customerName.trim() !== '' || notes.trim() !== ''),
+    onDiscard: () => {
+      draft.reset();
+      setCustomerName('');
+      setNotes('');
+    },
+    description: 'El pedido no se envió a cocina.',
+  });
+
+  if (!user || menu.isPending) return <MenuSkeleton />;
   if (menu.isError) return <ErrorBanner error={menu.error} />;
 
   return (
-    <section className="pb-20 lg:pb-0">
+    <section className="enter pb-20 lg:pb-0">
       <div className="mb-5 flex items-center gap-2">
         <Button variant="ghost" size="icon" asChild>
           <Link
@@ -138,31 +159,15 @@ export function CounterOrder({
           id="ticket"
           className="scroll-mt-16 rounded-xl bg-panel p-5 shadow-mise lg:sticky lg:top-4 lg:self-start"
         >
-          <div
-            className={cn('flex rounded-md bg-sunk p-0.5 text-sm', table && 'hidden')}
-            role="group"
-            aria-label="Tipo de pedido"
-          >
-            {(
-              [
-                ['DINE_IN', 'En el salón'],
-                ['TAKEAWAY', 'Para llevar'],
-              ] as const
-            ).map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={type === value}
-                onClick={() => setType(value)}
-                className={cn(
-                  'grow rounded-[7px] px-3 py-1.5 font-medium text-mute transition-colors',
-                  type === value && 'bg-panel text-ink shadow-mise',
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          {!table && (
+            <SegmentedControl
+              label="Tipo de pedido"
+              itemClassName="grow"
+              value={type}
+              onChange={setType}
+              options={TYPES}
+            />
+          )}
 
           <div className={cn(!table && 'mt-4')}>
             {table ? null : type === 'DINE_IN' ? (

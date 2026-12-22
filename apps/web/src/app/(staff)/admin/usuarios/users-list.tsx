@@ -31,10 +31,14 @@ import { Dialog, DialogClose, DialogContent, DialogFooter } from '@/components/u
 import { FieldError } from '@/components/ui/field-error';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { EmptyState, ErrorBanner, Loading, errorMessage } from '@/components/ui/states';
+import { RefreshButton } from '@/components/ui/refresh-button';
+import { SegmentedControl } from '@/components/ui/segmented-control';
+import { ListSkeleton } from '@/components/ui/skeleton';
+import { EmptyState, ErrorBanner, errorMessage } from '@/components/ui/states';
 import { useBranches } from '@/lib/branches';
 import { formatDateTime } from '@/lib/format';
 import { useSession } from '@/lib/session';
+import { saveForm, useUnsavedGuard } from '@/lib/unsaved';
 import { useCreateUser, useResetPassword, useUpdateUser, useUsers } from '@/lib/users';
 import { cn } from '@/lib/utils';
 
@@ -82,6 +86,7 @@ export function UsersList() {
           <h1 className="text-3xl tracking-tight">Usuarios</h1>
           <p className="text-sm text-mute">Quién trabaja, con qué rol y en qué sucursales.</p>
         </div>
+        <RefreshButton keys={[['users']]} />
         <Button onClick={() => setDialog({ kind: 'form' })}>
           <Plus aria-hidden />
           Nuevo usuario
@@ -102,125 +107,97 @@ export function UsersList() {
             onChange={(e) => setQ(e.target.value)}
           />
         </label>
-        <div
-          role="group"
-          aria-label="Filtrar por rol"
-          className="flex flex-wrap gap-1 rounded-lg bg-sunk p-1"
-        >
-          {FILTERS.map((f) => (
-            <button
-              key={f.value}
-              type="button"
-              aria-pressed={role === f.value}
-              onClick={() => setRole(f.value)}
-              className="rounded-md px-3 py-1.5 text-sm font-medium text-mute aria-pressed:bg-panel aria-pressed:text-ink aria-pressed:shadow-sm"
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          label="Filtrar por rol"
+          value={role}
+          onChange={setRole}
+          options={FILTERS}
+          itemClassName="max-sm:px-2.5 max-sm:text-[13px]"
+        />
       </div>
 
       {users.isPending ? (
-        <Loading />
+        <ListSkeleton avatar />
       ) : users.error ? (
         <ErrorBanner error={users.error} />
       ) : users.data.length === 0 ? (
         <EmptyState icon={Users} title="No hay usuarios con ese filtro" />
       ) : (
-        <div className="overflow-x-auto rounded-xl bg-panel shadow-mise">
-          <table className="w-full text-sm">
-            <thead className="text-left text-xs text-mute">
-              <tr className="border-b">
-                <th className="px-3 py-2 font-medium">Persona</th>
-                <th className="px-3 py-2 font-medium">Rol</th>
-                <th className="px-3 py-2 font-medium">Sucursales</th>
-                <th className="px-3 py-2 font-medium">Último ingreso</th>
-                <th className="px-3 py-2">
-                  <span className="sr-only">Acciones</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {users.data.map((u) => (
-                <tr
-                  key={u.id}
-                  className={cn('border-b last:border-b-0', !u.isActive && 'text-mute')}
-                >
-                  <td className="px-3 py-2.5">
-                    <span className="flex items-center gap-2.5">
-                      <span
-                        className={cn(
-                          'grid size-8 shrink-0 place-items-center rounded-full bg-sunk text-xs font-semibold',
-                          !u.isActive && 'opacity-50',
-                        )}
-                        aria-hidden
-                      >
-                        {initials(u.fullName)}
-                      </span>
-                      <span className="min-w-0 leading-tight">
-                        <b className="block font-semibold">
-                          {u.fullName}
-                          {!u.isActive && <Badge className="ml-1.5">Inactivo</Badge>}
-                          {u.id === me?.id && (
-                            <span className="ml-1.5 text-xs text-mute">(vos)</span>
-                          )}
-                        </b>
-                        <span className="text-xs text-mute">{u.email}</span>
-                      </span>
-                    </span>
-                  </td>
-                  <td className="px-3 py-2.5">
-                    <Badge tone={u.isActive ? ROLE_TONE[u.role] : 'plain'}>
-                      {ROLE_LABEL[u.role]}
-                    </Badge>
-                  </td>
-                  <td className="px-3 py-2.5 text-mute">
-                    {u.branches.map((b) => b.name).join(', ') || 'Ninguna'}
-                  </td>
-                  <td className="px-3 py-2.5 whitespace-nowrap text-mute">
-                    {u.lastLoginAt ? formatDateTime(u.lastLoginAt) : 'Nunca'}
-                  </td>
-                  <td className="px-2 py-1.5">
-                    <span className="flex justify-end gap-0.5">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="size-9"
-                        aria-label={`Editar a ${u.fullName}`}
-                        onClick={() => setDialog({ kind: 'form', user: u })}
-                      >
-                        <Pencil aria-hidden />
-                      </Button>
-                      {u.isActive && (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="size-9"
-                          aria-label={`Restablecer la contraseña de ${u.fullName}`}
-                          onClick={() => setDialog({ kind: 'reset', user: u })}
-                        >
-                          <KeyRound aria-hidden />
-                        </Button>
-                      )}
-                      {u.id !== me?.id && (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className={cn('size-9', u.isActive && 'text-bad hover:text-bad')}
-                          aria-label={`${u.isActive ? 'Desactivar' : 'Reactivar'} a ${u.fullName}`}
-                          onClick={() => setDialog({ kind: 'toggle', user: u })}
-                        >
-                          {u.isActive ? <Lock aria-hidden /> : <Unlock aria-hidden />}
-                        </Button>
-                      )}
-                    </span>
-                  </td>
+        <>
+          <ul className="enter grid gap-2 sm:grid-cols-2 lg:hidden">
+            {users.data.map((u) => (
+              <li
+                key={u.id}
+                className={cn('rounded-xl bg-panel p-4 shadow-mise', !u.isActive && 'text-mute')}
+              >
+                <div className="flex items-start gap-2.5">
+                  <Person user={u} isMe={u.id === me?.id} />
+                  <Badge className="shrink-0" tone={u.isActive ? ROLE_TONE[u.role] : 'plain'}>
+                    {ROLE_LABEL[u.role]}
+                  </Badge>
+                </div>
+                <dl className="mt-3 grid gap-1 text-sm">
+                  <div className="flex justify-between gap-3">
+                    <dt className="shrink-0 text-mute">Sucursales</dt>
+                    <dd className="text-right">{branchNames(u)}</dd>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <dt className="shrink-0 text-mute">Último ingreso</dt>
+                    <dd className="text-right">{lastLogin(u)}</dd>
+                  </div>
+                </dl>
+                <UserActions
+                  user={u}
+                  isMe={u.id === me?.id}
+                  className="mt-3 border-t pt-2"
+                  onAction={(kind) => setDialog({ kind, user: u })}
+                />
+              </li>
+            ))}
+          </ul>
+          <div className="enter relative hidden overflow-x-auto rounded-xl bg-panel shadow-mise lg:block">
+            <table className="w-full text-sm">
+              <thead className="text-left text-xs text-mute">
+                <tr className="border-b">
+                  <th className="px-3 py-2 font-medium">Persona</th>
+                  <th className="px-3 py-2 font-medium">Rol</th>
+                  <th className="px-3 py-2 font-medium">Sucursales</th>
+                  <th className="px-3 py-2 font-medium">Último ingreso</th>
+                  <th className="px-3 py-2">
+                    <span className="sr-only">Acciones</span>
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {users.data.map((u) => (
+                  <tr
+                    key={u.id}
+                    className={cn('border-b last:border-b-0', !u.isActive && 'text-mute')}
+                  >
+                    <td className="px-3 py-2.5">
+                      <Person user={u} isMe={u.id === me?.id} />
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <Badge tone={u.isActive ? ROLE_TONE[u.role] : 'plain'}>
+                        {ROLE_LABEL[u.role]}
+                      </Badge>
+                    </td>
+                    <td className="px-3 py-2.5 text-mute">{branchNames(u)}</td>
+                    <td className="px-3 py-2.5 whitespace-nowrap text-mute">{lastLogin(u)}</td>
+                    <td className="px-2 py-1.5">
+                      <UserActions
+                        user={u}
+                        isMe={u.id === me?.id}
+                        className="justify-end"
+                        onAction={(kind) => setDialog({ kind, user: u })}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
       <UserDialog
@@ -250,6 +227,82 @@ export function UsersList() {
   );
 }
 
+const branchNames = (u: UserView) => u.branches.map((b) => b.name).join(', ') || 'Ninguna';
+const lastLogin = (u: UserView) => (u.lastLoginAt ? formatDateTime(u.lastLoginAt) : 'Nunca');
+
+function Person({ user, isMe }: { user: UserView; isMe: boolean }) {
+  return (
+    <span className="flex min-w-0 grow items-center gap-2.5">
+      <span
+        className={cn(
+          'grid size-8 shrink-0 place-items-center rounded-full bg-sunk text-xs font-semibold',
+          !user.isActive && 'opacity-50',
+        )}
+        aria-hidden
+      >
+        {initials(user.fullName)}
+      </span>
+      <span className="min-w-0 leading-tight">
+        <b className="block font-semibold">
+          {user.fullName}
+          {!user.isActive && <Badge className="ml-1.5">Inactivo</Badge>}
+          {isMe && <span className="ml-1.5 text-xs text-mute">(vos)</span>}
+        </b>
+        <span className="block truncate text-xs text-mute">{user.email}</span>
+      </span>
+    </span>
+  );
+}
+
+/** Acciones sobre un usuario; las comparten la tarjeta (mobile) y la fila (escritorio). */
+function UserActions({
+  user: u,
+  isMe,
+  className,
+  onAction,
+}: {
+  user: UserView;
+  isMe: boolean;
+  className?: string;
+  onAction: (kind: 'form' | 'reset' | 'toggle') => void;
+}) {
+  return (
+    <span className={cn('flex gap-0.5', className)}>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="size-9"
+        aria-label={`Editar a ${u.fullName}`}
+        onClick={() => onAction('form')}
+      >
+        <Pencil aria-hidden />
+      </Button>
+      {u.isActive && (
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-9"
+          aria-label={`Restablecer la contraseña de ${u.fullName}`}
+          onClick={() => onAction('reset')}
+        >
+          <KeyRound aria-hidden />
+        </Button>
+      )}
+      {!isMe && (
+        <Button
+          variant="ghost"
+          size="icon"
+          className={cn('size-9', u.isActive && 'text-bad hover:text-bad')}
+          aria-label={`${u.isActive ? 'Desactivar' : 'Reactivar'} a ${u.fullName}`}
+          onClick={() => onAction('toggle')}
+        >
+          {u.isActive ? <Lock aria-hidden /> : <Unlock aria-hidden />}
+        </Button>
+      )}
+    </span>
+  );
+}
+
 function UserDialog({
   editing,
   isSelf,
@@ -273,7 +326,8 @@ function UserDialog({
     register,
     control,
     handleSubmit,
-    formState: { errors },
+    reset,
+    formState: { errors, isDirty },
   } = useForm<UserCreateInput>({
     resolver: zodResolver(userCreateSchema),
     values: {
@@ -286,31 +340,37 @@ function UserDialog({
     },
   });
 
-  const onSubmit = handleSubmit((body) => {
-    const onError = (e: unknown) => toast.error(errorMessage(e));
-    if (user) {
-      update.mutate(
-        { id: user.id, ...body },
-        {
-          onSuccess: (u) => {
-            toast.success(`${u.fullName} guardado`);
-            onClose();
-          },
-          onError,
-        },
-      );
-    } else {
-      create.mutate(body, {
-        onSuccess: (r) => onCreated(r.user.email, r.user.fullName, r.temporaryPassword),
-        onError,
-      });
+  const close = () => {
+    reset();
+    onClose();
+  };
+  const submit = async (body: UserCreateInput) => {
+    try {
+      if (user) {
+        const saved = await update.mutateAsync({ id: user.id, ...body });
+        toast.success(`${saved.fullName} guardado`);
+        close();
+        return true;
+      }
+      const r = await create.mutateAsync(body);
+      onCreated(r.user.email, r.user.fullName, r.temporaryPassword);
+    } catch (e) {
+      toast.error(errorMessage(e));
     }
+    // Recién creado no se sigue de largo: la contraseña temporal se muestra una sola vez.
+    return false;
+  };
+  const leave = useUnsavedGuard({
+    dirty: editing !== null && isDirty,
+    onSave: saveForm(handleSubmit, submit),
+    onDiscard: close,
+    description: user ? `Editaste a ${user.fullName}.` : 'El usuario no se creó.',
   });
 
   return (
-    <Dialog open={editing !== null} onOpenChange={(o) => !o && onClose()}>
+    <Dialog open={editing !== null} onOpenChange={(o) => !o && leave(close)}>
       <DialogContent title={user ? `Editar a ${user.fullName}` : 'Nuevo usuario'}>
-        <form onSubmit={onSubmit} noValidate className="mt-4 grid gap-4">
+        <form onSubmit={handleSubmit(submit)} noValidate className="mt-4 grid gap-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <Label htmlFor="user-name">Nombre y apellido</Label>
@@ -400,11 +460,9 @@ function UserDialog({
             </p>
           )}
           <DialogFooter>
-            <DialogClose asChild>
-              <Button type="button" variant="ghost">
-                Cancelar
-              </Button>
-            </DialogClose>
+            <Button type="button" variant="ghost" onClick={close}>
+              Cancelar
+            </Button>
             <Button type="submit" disabled={pending}>
               {pending && <Loader2 className="animate-spin" aria-hidden />}
               {user ? 'Guardar' : 'Crear usuario'}

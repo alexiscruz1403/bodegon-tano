@@ -2,15 +2,38 @@
 
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
-import { type ComponentProps, type ReactNode } from 'react';
+import { type ComponentProps, type ReactNode, useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
 
-export const Dialog = DialogPrimitive.Root;
+/** Lo que tarda en irse el diálogo más lento (ver las animaciones de abajo). */
+const EXIT_MS = 220;
+
+/**
+ * Diálogo que conserva lo último que mostró mientras se cierra. Casi todos dependen del dato que se
+ * está editando: sin esto, al limpiarlo cambiaría el texto (o se cortaría) durante la salida.
+ */
+export function Dialog({ children, ...props }: ComponentProps<typeof DialogPrimitive.Root>) {
+  const { open } = props;
+  const [kept, setKept] = useState<ReactNode>(null);
+  if (open && kept !== children) setKept(children);
+
+  useEffect(() => {
+    if (open !== false) return;
+    const id = setTimeout(() => setKept(null), EXIT_MS);
+    return () => clearTimeout(id);
+  }, [open]);
+
+  return (
+    <DialogPrimitive.Root {...props}>
+      {open === false && kept !== null ? kept : children}
+    </DialogPrimitive.Root>
+  );
+}
 export const DialogTrigger = DialogPrimitive.Trigger;
 export const DialogClose = DialogPrimitive.Close;
 
 const overlay =
-  'fixed inset-0 z-40 bg-black/40 data-[state=open]:animate-[fade-in_180ms_ease-out] data-[state=closed]:animate-[fade-out_140ms_ease-in]';
+  'fixed inset-0 z-40 bg-black/40 data-[state=open]:animate-[fade-in_180ms_ease-out] data-[state=closed]:animate-[fade-out_180ms_ease-in]';
 
 /** Diálogo centrado. En mobile ocupa el ancho con márgenes. */
 export function DialogContent({
@@ -19,18 +42,20 @@ export function DialogContent({
   title,
   description,
   hideClose,
+  overlayClassName,
   ...props
 }: ComponentProps<typeof DialogPrimitive.Content> & {
   title: ReactNode;
   description?: ReactNode;
   hideClose?: boolean;
+  overlayClassName?: string;
 }) {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className={overlay} />
+      <DialogPrimitive.Overlay className={cn(overlay, overlayClassName)} />
       <DialogPrimitive.Content
         className={cn(
-          'fixed top-1/2 left-1/2 z-50 max-h-[calc(100dvh-32px)] w-[calc(100vw-32px)] max-w-[440px] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl bg-raise p-5 shadow-mise-lg focus:outline-none data-[state=open]:animate-[pop-in_200ms_var(--ease-out)]',
+          'fixed top-1/2 left-1/2 z-50 max-h-[calc(100dvh-32px)] w-[calc(100vw-32px)] max-w-[440px] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl bg-raise p-5 shadow-mise-lg focus:outline-none data-[state=closed]:animate-[pop-out_140ms_ease-in] data-[state=open]:animate-[pop-in_200ms_var(--ease-out)]',
           className,
         )}
         {...props}
@@ -81,9 +106,9 @@ export function SheetContent({
       <DialogPrimitive.Overlay className={overlay} />
       <DialogPrimitive.Content
         className={cn(
-          'fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col rounded-t-2xl bg-raise shadow-mise-lg focus:outline-none data-[state=open]:animate-[sheet-up_320ms_var(--ease-drawer)]',
+          'fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col rounded-t-2xl bg-raise shadow-mise-lg focus:outline-none data-[state=closed]:animate-[sheet-down_200ms_ease-in] data-[state=open]:animate-[sheet-up_320ms_var(--ease-drawer)]',
           side === 'auto' &&
-            'sm:inset-y-0 sm:right-0 sm:left-auto sm:max-h-none sm:w-[420px] sm:rounded-none sm:data-[state=open]:animate-[sheet-left_320ms_var(--ease-drawer)]',
+            'sm:inset-y-0 sm:right-0 sm:left-auto sm:max-h-none sm:w-[420px] sm:rounded-none sm:data-[state=closed]:animate-[sheet-right_200ms_ease-in] sm:data-[state=open]:animate-[sheet-left_320ms_var(--ease-drawer)]',
           side === 'bottom' && 'mx-auto max-w-[560px]',
           className,
         )}

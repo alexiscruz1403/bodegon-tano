@@ -1,13 +1,13 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
-import { Loading } from '@/components/ui/states';
+import { ListSkeleton } from '@/components/ui/skeleton';
 import { Cashier } from './cashier';
 
 export const metadata: Metadata = { title: 'Caja' };
 
 export default function Page() {
   return (
-    <Suspense fallback={<Loading />}>
+    <Suspense fallback={<ListSkeleton />}>
       <Cashier />
     </Suspense>
   );

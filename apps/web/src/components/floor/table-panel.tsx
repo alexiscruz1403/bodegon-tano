@@ -17,7 +17,8 @@ import { toast } from 'sonner';
 import { StatusBadge } from '@/components/orders/status-badge';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
-import { ErrorBanner, Loading, errorMessage } from '@/components/ui/states';
+import { ListSkeleton } from '@/components/ui/skeleton';
+import { ErrorBanner, errorMessage } from '@/components/ui/states';
 import { useAssignWaiter, useCurrentSession, useSetTableStatus, useWaiters } from '@/lib/floor';
 import { formatMoney, plural } from '@/lib/format';
 import { useChangeStatus } from '@/lib/orders';
@@ -124,7 +125,7 @@ export function TablePanel({
 
       {occupied ? (
         session.isPending ? (
-          <Loading />
+          <ListSkeleton rows={2} />
         ) : session.error ? (
           <ErrorBanner error={session.error} />
         ) : session.data ? (

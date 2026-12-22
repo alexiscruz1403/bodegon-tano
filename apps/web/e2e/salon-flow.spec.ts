@@ -1,12 +1,6 @@
-import {
-  type APIRequestContext,
-  type Browser,
-  type Page,
-  expect,
-  request,
-  test,
-} from '@playwright/test';
+import { type APIRequestContext, type Page, expect, request, test } from '@playwright/test';
 import { E2E } from '../playwright.config';
+import { PASSWORD, staff } from './staff';
 
 /**
  * Salón en vivo: el mozo abre una mesa suya, carga un pedido, la cocina lo termina ítem por ítem y
@@ -14,22 +8,9 @@ import { E2E } from '../playwright.config';
  * caja cierra otra mesa registrando el cobro. Y el editor del plano guarda.
  */
 
-const PASSWORD = process.env.SEED_DEMO_PASSWORD ?? 'demo-almacen-2026';
 const PRODUCT = 'Agua con gas 500 ml';
 // La mesa 2 es del mozo demo en el seed (la 1 la usa el pedido por QR de order-flow).
 const TABLE = '2';
-
-async function staff(browser: Browser, email: string, home: string): Promise<Page> {
-  const page = await (await browser.newContext()).newPage();
-  await page.goto(`/login?next=${encodeURIComponent(home)}`);
-  // Con varias pantallas abiertas la hidratación tarda: un clic antes no envía el formulario.
-  await page.waitForLoadState('networkidle');
-  await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Contraseña', { exact: true }).fill(PASSWORD);
-  await page.getByRole('button', { name: 'Entrar' }).click();
-  await page.waitForURL(`**${home}`);
-  return page;
-}
 
 async function adminApi() {
   const api = await request.newContext({ baseURL: E2E.API_URL });

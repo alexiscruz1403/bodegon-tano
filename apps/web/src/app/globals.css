@@ -208,7 +208,13 @@
 @keyframes pop-in {
   from {
     opacity: 0;
-    transform: translate(-50%, -48%) scale(0.97);
+    transform: translateY(6px) scale(0.97);
+  }
+}
+@keyframes pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.98);
   }
 }
 @keyframes sheet-up {
@@ -225,6 +231,25 @@
   from {
     transform: translateX(-100%);
   }
+}
+@keyframes sheet-down {
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes sheet-right {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes drawer-left {
+  to {
+    transform: translateX(-100%);
+  }
+}
+/* Contenido que reemplaza a un skeleton. Solo opacidad: un transform rompería las barras fijas. */
+@utility enter {
+  animation: fade-in 200ms var(--ease-out);
 }
 /* Cocina: en la pantalla nada se mueve salvo la llegada de un ticket. */
 .kds-ticket {

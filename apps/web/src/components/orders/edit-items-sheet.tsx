@@ -6,10 +6,12 @@ import { toast } from 'sonner';
 import { priceLines } from '@/components/cart/cart-sheet';
 import { Button } from '@/components/ui/button';
 import { SheetContent } from '@/components/ui/dialog';
-import { Loading, errorMessage } from '@/components/ui/states';
+import { ListSkeleton } from '@/components/ui/skeleton';
+import { errorMessage } from '@/components/ui/states';
 import { ApiRequestError } from '@/lib/api-client';
 import { formatCents, formatMoney } from '@/lib/format';
 import { useStaffMenu, useUpdateItems } from '@/lib/orders';
+import { useUnsavedGuard } from '@/lib/unsaved';
 import { cartTotals } from '@/stores/cart-store';
 import { DraftLineList } from './draft-line-list';
 import { fromOrderItems, toItemInputs, useDraftLines } from './draft-lines';
@@ -23,7 +25,7 @@ export function EditItemsSheet({ order, onDone }: { order: OrderDetail; onDone: 
       title={`Modificar pedido #${order.orderNumber}`}
       description="La cocina ve el cambio resaltado."
     >
-      {menu.data ? <Editor order={order} menu={menu.data} onDone={onDone} /> : <Loading />}
+      {menu.data ? <Editor order={order} menu={menu.data} onDone={onDone} /> : <ListSkeleton />}
     </SheetContent>
   );
 }
@@ -37,7 +39,8 @@ function Editor({
   menu: PublicMenu;
   onDone: () => void;
 }) {
-  const draft = useDraftLines(fromOrderItems(order.items));
+  const [initial] = useState(() => fromOrderItems(order.items));
+  const draft = useDraftLines(initial);
   const [adding, setAdding] = useState(false);
   const [rejected, setRejected] = useState<Set<string>>(new Set());
   const update = useUpdateItems();
@@ -54,27 +57,33 @@ function Editor({
   const now = cartTotals(priced).subtotalCents;
   const before = toCents(order.total);
 
-  const save = () =>
-    update.mutate(
-      { id: order.id, items: toItemInputs(draft.lines) },
-      {
-        onSuccess: () => {
-          toast.success(`Pedido #${order.orderNumber} actualizado`);
-          onDone();
-        },
-        onError: (e) => {
-          const details = e instanceof ApiRequestError ? e.body.details : undefined;
-          if (Array.isArray(details)) {
-            setRejected(
-              new Set(
-                (details as OrderItemIssue[]).flatMap((i) => draft.lines[i.index]?.key ?? []),
-              ),
-            );
-          }
-          toast.error(errorMessage(e));
-        },
-      },
-    );
+  const blocked = draft.lines.length === 0 || invalid.size > 0;
+
+  const save = async () => {
+    if (blocked) return false;
+    try {
+      await update.mutateAsync({ id: order.id, items: toItemInputs(draft.lines) });
+    } catch (e) {
+      const details = e instanceof ApiRequestError ? e.body.details : undefined;
+      if (Array.isArray(details)) {
+        setRejected(
+          new Set((details as OrderItemIssue[]).flatMap((i) => draft.lines[i.index]?.key ?? [])),
+        );
+      }
+      toast.error(errorMessage(e));
+      return false;
+    }
+    toast.success(`Pedido #${order.orderNumber} actualizado`);
+    onDone();
+    return true;
+  };
+
+  useUnsavedGuard({
+    dirty: JSON.stringify(toItemInputs(draft.lines)) !== JSON.stringify(toItemInputs(initial)),
+    onSave: save,
+    onDiscard: () => draft.reset(initial),
+    description: `Cambiaste los productos del pedido #${order.orderNumber}.`,
+  });
 
   return (
     <div className="flex min-h-full flex-col">
@@ -121,8 +130,8 @@ function Editor({
       <Button
         size="lg"
         className="mt-4 w-full"
-        disabled={draft.lines.length === 0 || invalid.size > 0 || update.isPending}
-        onClick={save}
+        disabled={blocked || update.isPending}
+        onClick={() => void save()}
       >
         {update.isPending ? 'Guardando…' : 'Guardar cambios'}
       </Button>

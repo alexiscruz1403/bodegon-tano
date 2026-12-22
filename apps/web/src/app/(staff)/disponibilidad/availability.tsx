@@ -4,7 +4,9 @@ import { Search } from 'lucide-react';
 import { useDeferredValue, useState } from 'react';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
-import { ErrorBanner, Loading, errorMessage } from '@/components/ui/states';
+import { RefreshButton } from '@/components/ui/refresh-button';
+import { ListSkeleton } from '@/components/ui/skeleton';
+import { ErrorBanner, errorMessage } from '@/components/ui/states';
 import { Switch } from '@/components/ui/switch';
 import {
   useCategories,
@@ -32,10 +34,16 @@ export function Availability() {
   const [query, setQuery] = useState('');
   const q = norm(useDeferredValue(query).trim());
 
-  if (categories.isPending || products.isPending || groups.isPending) return <Loading />;
+  const loading = (
+    <section className="max-w-[620px]">
+      <h1 className="mb-4 text-3xl tracking-tight">Disponibilidad</h1>
+      <ListSkeleton rows={8} />
+    </section>
+  );
+  if (categories.isPending || products.isPending || groups.isPending) return loading;
   const error = categories.error ?? products.error ?? groups.error;
   if (error) return <ErrorBanner error={error} />;
-  if (!categories.data || !products.data || !groups.data) return <Loading />;
+  if (!categories.data || !products.data || !groups.data) return loading;
 
   const categoryName = new Map(categories.data.map((c) => [c.id, c.name]));
   const visibleProducts = products.data.filter((p) => norm(p.name).includes(q));
@@ -44,12 +52,15 @@ export function Availability() {
     .filter((o) => norm(o.name).includes(q) || norm(o.group).includes(q));
 
   return (
-    <section className="max-w-[620px]">
-      <header className="mb-4">
-        <h1 className="text-3xl tracking-tight">Disponibilidad</h1>
-        <p className="text-sm text-mute">
-          Un toque y se refleja en la carta pública. {branch && `Sucursal ${branch.name}.`}
-        </p>
+    <section className="enter max-w-[620px]">
+      <header className="mb-4 flex items-start justify-between gap-3">
+        <div>
+          <h1 className="text-3xl tracking-tight">Disponibilidad</h1>
+          <p className="text-sm text-mute">
+            Un toque y se refleja en la carta pública. {branch && `Sucursal ${branch.name}.`}
+          </p>
+        </div>
+        <RefreshButton keys={[['catalog']]} />
       </header>
       <label className="relative mb-2 block max-w-[300px]">
         <Search

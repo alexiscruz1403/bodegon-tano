@@ -10,6 +10,7 @@ import {
   Patch,
   Post,
   Put,
+  UseInterceptors,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import {
@@ -23,6 +24,7 @@ import {
   openingHoursSchema,
 } from '@gastro/shared';
 import { createZodDto } from 'nestjs-zod';
+import { InvalidatesCacheInterceptor } from '../../common/cache/invalidates-cache.interceptor';
 import { CurrentUser, type RequestUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { BranchesService } from './branches.service';
@@ -35,6 +37,7 @@ class ClosureDto extends createZodDto(closureInputSchema) {}
 /** Sucursales, horarios y cierres (SPEC §9.2). */
 @ApiTags('branches')
 @ApiBearerAuth()
+@UseInterceptors(InvalidatesCacheInterceptor)
 @Controller('branches')
 export class BranchesController {
   constructor(private readonly branches: BranchesService) {}

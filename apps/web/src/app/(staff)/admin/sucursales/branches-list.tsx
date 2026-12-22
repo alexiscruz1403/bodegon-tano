@@ -9,15 +9,18 @@ import { Controller, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogClose, DialogContent, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog';
 import { FieldError } from '@/components/ui/field-error';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { EmptyState, ErrorBanner, Loading, errorMessage } from '@/components/ui/states';
+import { RefreshButton } from '@/components/ui/refresh-button';
+import { CardGridSkeleton } from '@/components/ui/skeleton';
+import { EmptyState, ErrorBanner, errorMessage } from '@/components/ui/states';
 import { Switch } from '@/components/ui/switch';
 import { useBranches, useSaveBranch } from '@/lib/branches';
 import { useRestaurant } from '@/lib/catalog';
 import { plural } from '@/lib/format';
+import { saveForm, useUnsavedGuard } from '@/lib/unsaved';
 
 type Editing = { branch?: BranchView };
 
@@ -25,9 +28,6 @@ type Editing = { branch?: BranchView };
 export function BranchesList() {
   const branches = useBranches();
   const [editing, setEditing] = useState<Editing | null>(null);
-
-  if (branches.isPending) return <Loading />;
-  if (branches.error) return <ErrorBanner error={branches.error} />;
 
   return (
     <section className="max-w-[960px]">
@@ -38,16 +38,21 @@ export function BranchesList() {
             Cada sucursal tiene su carta, su salón, sus horarios y su personal.
           </p>
         </div>
+        <RefreshButton keys={[['branches']]} />
         <Button onClick={() => setEditing({})}>
           <Plus aria-hidden />
           Nueva sucursal
         </Button>
       </header>
 
-      {branches.data.length === 0 ? (
+      {branches.isPending ? (
+        <CardGridSkeleton count={2} />
+      ) : branches.error ? (
+        <ErrorBanner error={branches.error} />
+      ) : branches.data.length === 0 ? (
         <EmptyState icon={Building2} title="Todavía no hay sucursales" />
       ) : (
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3">
+        <ul className="enter grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3">
           {branches.data.map((b) => (
             <li
               key={b.id}
@@ -102,7 +107,8 @@ function BranchDialog({ editing, onClose }: { editing: Editing | null; onClose: 
     control,
     handleSubmit,
     setValue,
-    formState: { errors },
+    reset,
+    formState: { errors, isDirty },
   } = useForm<BranchInput>({
     resolver: zodResolver(branchInputSchema),
     values: {
@@ -118,21 +124,27 @@ function BranchDialog({ editing, onClose }: { editing: Editing | null; onClose: 
 
   const close = () => {
     setSlugTouched(false);
+    reset();
     onClose();
   };
 
-  const onSubmit = handleSubmit((body) =>
-    save.mutate(
-      { ...body, id: branch?.id },
-      {
-        onSuccess: (b) => {
-          toast.success(branch ? `${b.name} guardada` : `Sucursal ${b.name} creada`);
-          close();
-        },
-        onError: (e) => toast.error(errorMessage(e)),
-      },
-    ),
-  );
+  const submit = async (body: BranchInput) => {
+    try {
+      const b = await save.mutateAsync({ ...body, id: branch?.id });
+      toast.success(branch ? `${b.name} guardada` : `Sucursal ${b.name} creada`);
+    } catch (e) {
+      toast.error(errorMessage(e));
+      return false;
+    }
+    close();
+    return true;
+  };
+  const leave = useUnsavedGuard({
+    dirty: editing !== null && isDirty,
+    onSave: saveForm(handleSubmit, submit),
+    onDiscard: close,
+    description: branch ? `Editaste ${branch.name}.` : 'La sucursal no se creó.',
+  });
 
   const name = register('name', {
     onChange: (e: ChangeEvent<HTMLInputElement>) => {
@@ -141,9 +153,9 @@ function BranchDialog({ editing, onClose }: { editing: Editing | null; onClose: 
   });
 
   return (
-    <Dialog open={editing !== null} onOpenChange={(o) => !o && close()}>
+    <Dialog open={editing !== null} onOpenChange={(o) => !o && leave(close)}>
       <DialogContent title={branch ? `Editar ${branch.name}` : 'Nueva sucursal'}>
-        <form onSubmit={onSubmit} noValidate className="mt-4 grid gap-4">
+        <form onSubmit={handleSubmit(submit)} noValidate className="mt-4 grid gap-4">
           <div>
             <Label htmlFor="branch-name">Nombre</Label>
             <Input
@@ -209,11 +221,9 @@ function BranchDialog({ editing, onClose }: { editing: Editing | null; onClose: 
             />
           </div>
           <DialogFooter>
-            <DialogClose asChild>
-              <Button type="button" variant="ghost">
-                Cancelar
-              </Button>
-            </DialogClose>
+            <Button type="button" variant="ghost" onClick={close}>
+              Cancelar
+            </Button>
             <Button type="submit" disabled={save.isPending}>
               {save.isPending && <Loader2 className="animate-spin" aria-hidden />}
               {branch ? 'Guardar' : 'Crear sucursal'}

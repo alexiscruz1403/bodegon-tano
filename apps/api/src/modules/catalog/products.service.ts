@@ -9,6 +9,7 @@ import {
 } from '@gastro/shared';
 import { BranchAccessService } from '../../common/branch-access.service';
 import { branchAvailability } from '../../common/branch-availability';
+import { CacheService } from '../../common/cache/cache.service';
 import { type RequestUser } from '../../common/decorators/current-user.decorator';
 import { money } from '../../common/money';
 import { type Prisma } from '../../generated/prisma/client';
@@ -83,11 +84,19 @@ export class ProductsService {
     private readonly prisma: PrismaService,
     private readonly categories: CategoriesService,
     private readonly branchAccess: BranchAccessService,
+    private readonly cache: CacheService,
   ) {}
 
   /** Con `branchId`, `isAvailable` es la disponibilidad efectiva en esa sucursal. */
   async list(user: RequestUser, query: ProductQuery): Promise<ProductSummary[]> {
     if (query.branchId) await this.branchAccess.assert(user, query.branchId);
+    // Las búsquedas por texto no se guardan: serían claves casi siempre de un solo uso.
+    if (query.q) return this.load(user, query);
+    const key = `products:${query.branchId ?? ''}:${query.categoryId ?? ''}:${query.available ?? ''}`;
+    return this.cache.wrap(user.restaurantId, key, () => this.load(user, query));
+  }
+
+  private async load(user: RequestUser, query: ProductQuery): Promise<ProductSummary[]> {
     const available = query.branchId
       ? await branchAvailability(this.prisma, query.branchId)
       : (_id: string, global: boolean) => global;

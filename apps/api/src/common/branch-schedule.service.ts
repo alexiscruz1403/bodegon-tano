@@ -27,6 +27,12 @@ export function fromDate(value: string): Date {
   return new Date(`${value}T00:00:00Z`);
 }
 
+export interface BranchSchedule {
+  hours: OpeningHourView[];
+  /** Fechas `YYYY-MM-DD`. */
+  closures: string[];
+}
+
 /** Estado abierto/cerrado de una sucursal según sus horarios y cierres (SPEC §2.4). */
 @Injectable()
 export class BranchScheduleService {
@@ -58,11 +64,20 @@ export class BranchScheduleService {
 
   async status(branchId: string, timeZone: string, now = new Date()): Promise<BranchStatus> {
     const { date } = localParts(now, timeZone);
+    return this.evaluate(await this.load(branchId, date), timeZone, now);
+  }
+
+  /** Lo que define el estado sin depender de la hora: es lo que se puede guardar en caché. */
+  async load(branchId: string, today: string): Promise<BranchSchedule> {
     const [hours, closures] = await Promise.all([
       this.hours(branchId),
-      this.upcomingClosures(branchId, date),
+      this.upcomingClosures(branchId, today),
     ]);
-    const input = { hours, closures: closures.map((c) => c.date), now, timeZone };
+    return { hours, closures: closures.map((c) => c.date) };
+  }
+
+  evaluate(schedule: BranchSchedule, timeZone: string, now = new Date()): BranchStatus {
+    const input = { ...schedule, now, timeZone };
     const isOpen = isBranchOpen(input);
     return { isOpen, nextOpening: isOpen ? null : nextOpening(input) };
   }

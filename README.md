@@ -3,9 +3,10 @@
 Plataforma para que restaurantes gestionen pedidos en el salón, para retirar y online: carta pública por QR,
 pantalla de cocina en tiempo real y pantalla de pedidos listos. Proyecto de portfolio fullstack.
 
-**Stack:** Next.js (App Router), NestJS, Socket.IO, PostgreSQL + Prisma, TypeScript estricto, pnpm + Turborepo.
+**Stack:** Next.js (App Router), NestJS, Socket.IO, PostgreSQL + Prisma, Redis, TypeScript estricto, pnpm + Turborepo.
 
-> Estado: **Etapa 4 (salón y mesas)** sobre el MVP completo (Etapas 0 a 3).
+> Estado: **Etapas 0 a 6 completas** (MVP, tiempo real, salón y mesas, multi-sucursal, resumen del día, QR en
+> PDF, cocina instalable y modo claro).
 
 ![Demo: pedido online, caja, cocina, pantalla de retiro y entrega con código](.github/media/demo.gif)
 
@@ -58,6 +59,7 @@ flowchart LR
       GW[Gateway Socket.IO<br/>/realtime]
     end
     PG[(PostgreSQL<br/>Prisma)]
+    RD[(Redis<br/>caché de la carta)]
   end
 
   C & S & TV --> CADDY
@@ -66,6 +68,7 @@ flowchart LR
   CADDY -- "/socket.io" --> GW
   WEB -- SSR --> REST
   REST --> DOM --> PG
+  DOM -. lecturas de carta .-> RD
   DOM -- "después del commit" --> EV --> GW
   GW -. rooms .-> C & S & TV
 ```
@@ -74,6 +77,16 @@ flowchart LR
   transacción se confirma, y el gateway lo reparte por rooms.
 - `packages/shared` tiene los esquemas Zod, la máquina de estados, los nombres de eventos y rooms: la API y
   la web validan y tipan con lo mismo.
+
+## Caché
+
+Redis guarda por 5 minutos lo que se lee mucho y cambia poco: la carta por sucursal, los horarios y los listados
+de categorías, adicionales y productos. Cada escritura de carta, sucursales o restaurante invalida todo lo de ese
+restaurante antes de responder, así que un cambio de precio o de disponibilidad se ve en la lectura siguiente.
+
+- No se guardan pedidos, cocina, salón, sesiones ni usuarios; "abierto ahora" se calcula en cada pedido.
+- Es opcional: sin `REDIS_URL`, o si Redis se cae, la API lee de PostgreSQL. `/api/v1/health` muestra el estado
+  en `cache` (`ok`, `down` u `off`).
 
 ## Tiempo real
 
@@ -113,7 +126,7 @@ Requisitos: Node 22, pnpm 9 (`corepack enable`) y Docker.
 pnpm install
 cp apps/api/.env.example apps/api/.env
 cp apps/web/.env.example apps/web/.env.local
-pnpm db:up          # PostgreSQL en Docker (bases gastronomico_dev y gastronomico_test)
+pnpm db:up          # PostgreSQL (bases gastronomico_dev y gastronomico_test) y Redis en Docker
 pnpm db:migrate     # aplica las migraciones
 pnpm db:seed        # restaurante demo, usuarios y carta
 pnpm dev            # web en http://localhost:3000, API en http://localhost:4000
@@ -152,6 +165,9 @@ Todos usan la contraseña definida en `SEED_DEMO_PASSWORD` (por defecto `demo-al
 | Mozo           | `mozo@almacentano.demo`          | `/salon`  |
 | Cocina         | `cocina@almacentano.demo`        | `/cocina` |
 | Mozo Belgrano  | `mozo.belgrano@almacentano.demo` | `/salon`  |
+
+Con `NEXT_PUBLIC_DEMO_PASSWORD` definida al compilar la web, el login muestra botones para entrar con un clic como
+Administración, Caja, Mozo o Cocina. Esa contraseña queda en el código público de la página: es solo para la demo.
 
 El admin ve las dos sucursales y cambia entre ellas desde el panel; el resto, solo las asignadas.
 

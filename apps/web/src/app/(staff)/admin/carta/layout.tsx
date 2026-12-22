@@ -10,7 +10,7 @@ export default function CatalogLayout({ children }: { children: ReactNode }) {
     <>
       <CatalogTabs />
       <ProductDraftBanner />
-      {children}
+      <div data-page>{children}</div>
     </>
   );
 }

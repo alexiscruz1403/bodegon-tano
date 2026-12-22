@@ -19,10 +19,12 @@ import { FieldError } from '@/components/ui/field-error';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { MoneyInput } from '@/components/ui/money-input';
-import { ErrorBanner, Loading, errorMessage } from '@/components/ui/states';
+import { FormSkeleton } from '@/components/ui/skeleton';
+import { ErrorBanner, errorMessage } from '@/components/ui/states';
 import { Switch } from '@/components/ui/switch';
 import { useDeleteModifierGroup, useModifierGroup, useSaveModifierGroup } from '@/lib/catalog';
 import { productDraft, productDraftPath, useProductDraft } from '@/lib/product-draft';
+import { saveForm, useUnsavedGuard } from '@/lib/unsaved';
 
 function toForm(g: ModifierGroup | undefined): ModifierGroupInput {
   return {
@@ -42,7 +44,7 @@ function toForm(g: ModifierGroup | undefined): ModifierGroupInput {
 
 export function GroupEditor({ id, forProduct }: { id: string | undefined; forProduct?: boolean }) {
   const group = useModifierGroup(id);
-  if (group.isLoading) return <Loading />;
+  if (group.isLoading) return <FormSkeleton />;
   if (group.error) return <ErrorBanner error={group.error} />;
   return <Form key={group.data?.id ?? 'nuevo'} group={group.data} forProduct={forProduct} />;
 }
@@ -70,30 +72,42 @@ function Form({ group, forProduct }: { group: ModifierGroup | undefined; forProd
   const min = Number.isFinite(values.minSelect) ? (values.minSelect ?? 0) : 0;
   const max = Number.isFinite(values.maxSelect) ? (values.maxSelect ?? 1) : 1;
 
-  const onSubmit = handleSubmit((body) =>
-    save.mutate(
-      { ...body, id: group?.id },
-      {
-        onSuccess: (saved) => {
-          if (group) {
-            toast.success('Grupo guardado');
-            reset(toForm(saved));
-          } else if (backTo) {
-            productDraft.addGroup(saved.id);
-            toast.success('Grupo creado y agregado al producto');
-            router.replace(backTo);
-          } else {
-            toast.success('Grupo creado');
-            router.replace(`/admin/carta/adicionales/${saved.id}`);
-          }
-        },
-        onError: (e) => toast.error(errorMessage(e)),
-      },
-    ),
-  );
+  /** Con `leaving` ya se está yendo a otra pantalla: no hace falta abrir el grupo creado. */
+  const submit = async (body: ModifierGroupInput, leaving = false) => {
+    let saved: ModifierGroup;
+    try {
+      saved = await save.mutateAsync({ ...body, id: group?.id });
+    } catch (e) {
+      toast.error(errorMessage(e));
+      return false;
+    }
+    if (group) {
+      toast.success('Grupo guardado');
+      reset(toForm(saved));
+    } else if (backTo) {
+      productDraft.addGroup(saved.id);
+      toast.success('Grupo creado y agregado al producto');
+      if (!leaving) router.replace(backTo);
+    } else {
+      toast.success('Grupo creado');
+      if (!leaving) router.replace(`/admin/carta/adicionales/${saved.id}`);
+    }
+    return true;
+  };
+
+  useUnsavedGuard({
+    dirty: isDirty,
+    onSave: saveForm(handleSubmit, (body: ModifierGroupInput) => submit(body, true)),
+    onDiscard: () => reset(toForm(group)),
+    description: group ? `Editaste ${group.name}.` : 'El grupo no se creó.',
+  });
 
   return (
-    <form onSubmit={onSubmit} noValidate className="max-w-[660px] pb-20">
+    <form
+      onSubmit={handleSubmit(async (v) => void (await submit(v)))}
+      noValidate
+      className="enter max-w-[660px] pb-20"
+    >
       <Button asChild variant="ghost" size="sm" className="mb-5">
         <Link href={backTo ?? '/admin/carta/adicionales'}>
           <ArrowLeft aria-hidden />
@@ -282,7 +296,9 @@ function Form({ group, forProduct }: { group: ModifierGroup | undefined; forProd
           {isDirty ? 'Cambios sin guardar' : group ? 'Sin cambios' : ''}
         </span>
         <Button asChild variant="ghost">
-          <Link href={backTo ?? '/admin/carta/adicionales'}>Cancelar</Link>
+          <Link href={backTo ?? '/admin/carta/adicionales'} data-unsaved="skip">
+            Cancelar
+          </Link>
         </Button>
         <Button type="submit" disabled={save.isPending}>
           {save.isPending && <Loader2 className="animate-spin" aria-hidden />}

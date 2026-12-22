@@ -5,9 +5,11 @@ import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { OrderPanel } from '@/components/orders/order-panel';
 import { Button } from '@/components/ui/button';
-import { ErrorBanner, Loading } from '@/components/ui/states';
+import { RefreshButton } from '@/components/ui/refresh-button';
+import { DetailSkeleton } from '@/components/ui/skeleton';
+import { ErrorBanner } from '@/components/ui/states';
 import { formatDateTime } from '@/lib/format';
-import { useOrder } from '@/lib/orders';
+import { orderKeys, useOrder } from '@/lib/orders';
 import { useSession } from '@/lib/session';
 import { cn } from '@/lib/utils';
 
@@ -53,18 +55,23 @@ export function OrderPage({ id }: { id: string }) {
 
   return (
     <section>
-      <Button variant="ghost" size="sm" className="mb-3 -ml-2" asChild>
-        <Link href="/pedidos">
-          <ArrowLeft aria-hidden />
-          Pedidos
-        </Link>
-      </Button>
+      <div className="mb-3 flex items-center justify-between">
+        <Button variant="ghost" size="sm" className="-ml-2" asChild>
+          <Link href="/pedidos">
+            <ArrowLeft aria-hidden />
+            Pedidos
+          </Link>
+        </Button>
+        <RefreshButton keys={[orderKeys.detail(id)]} />
+      </div>
       {order.isError ? (
         <ErrorBanner error={order.error} />
       ) : !order.data || !user ? (
-        <Loading />
+        <div className="max-w-[760px] rounded-xl bg-panel p-5 shadow-mise">
+          <DetailSkeleton />
+        </div>
       ) : (
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="enter grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
           <div className="rounded-xl bg-panel p-5 shadow-mise">
             <OrderPanel order={order.data} role={user.role} />
           </div>

@@ -3,13 +3,22 @@
 import { type DashboardSummary } from '@gastro/shared';
 import { BarChart3 } from 'lucide-react';
 import { useState } from 'react';
-import { EmptyState, ErrorBanner, Loading } from '@/components/ui/states';
+import { RefreshButton } from '@/components/ui/refresh-button';
+import { SegmentedControl } from '@/components/ui/segmented-control';
+import { DashboardSkeleton } from '@/components/ui/skeleton';
+import { EmptyState, ErrorBanner } from '@/components/ui/states';
 import { useCurrentBranch } from '@/lib/branch';
 import { localDate, useDashboard } from '@/lib/dashboard';
 import { formatMoney, plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 type Preset = 'today' | 'yesterday' | 'custom';
+
+const PRESETS: { value: Preset; label: string }[] = [
+  { value: 'today', label: 'Hoy' },
+  { value: 'yesterday', label: 'Ayer' },
+  { value: 'custom', label: 'Otro día' },
+];
 
 /** Resumen del día de la sucursal (etapa 6): pedidos, ticket, más vendidos y preparación. */
 export function DashboardView() {
@@ -27,33 +36,13 @@ export function DashboardView() {
           {branch && <p className="text-sm text-mute">Sucursal {branch.name}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div
-            role="radiogroup"
-            aria-label="Día"
-            className="flex gap-0.5 rounded-md bg-sunk p-0.5 text-sm"
-          >
-            {(
-              [
-                ['today', 'Hoy'],
-                ['yesterday', 'Ayer'],
-                ['custom', 'Otro día'],
-              ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                role="radio"
-                aria-checked={preset === id}
-                onClick={() => setPreset(id)}
-                className={cn(
-                  'min-h-8 rounded-sm px-3 font-medium text-mute transition-colors hover:text-ink',
-                  preset === id && 'bg-panel text-ink shadow-mise',
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            radio
+            label="Día"
+            value={preset}
+            onChange={setPreset}
+            options={PRESETS}
+          />
           {preset === 'custom' && (
             <input
               type="date"
@@ -64,16 +53,20 @@ export function DashboardView() {
               className="min-h-9 rounded-md bg-panel px-2.5 text-sm shadow-[inset_0_0_0_1px_var(--line2)]"
             />
           )}
+          <RefreshButton keys={[['orders', 'dashboard']]} />
         </div>
       </header>
 
       {query.isPending ? (
-        <Loading />
+        <DashboardSkeleton />
       ) : query.isError ? (
         <ErrorBanner error={query.error} />
       ) : (
         <div
-          className={cn('grid gap-6 transition-opacity', query.isPlaceholderData && 'opacity-70')}
+          className={cn(
+            'enter grid gap-6 transition-opacity',
+            query.isPlaceholderData && 'opacity-70',
+          )}
         >
           <DashboardBody summary={query.data} />
         </div>

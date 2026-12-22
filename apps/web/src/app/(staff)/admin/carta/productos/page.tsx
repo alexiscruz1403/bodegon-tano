@@ -8,7 +8,10 @@ import { toast } from 'sonner';
 import { Thumb } from '@/components/menu/thumb';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { EmptyState, ErrorBanner, Loading, errorMessage } from '@/components/ui/states';
+import { RefreshButton } from '@/components/ui/refresh-button';
+import { SegmentedControl } from '@/components/ui/segmented-control';
+import { ListSkeleton } from '@/components/ui/skeleton';
+import { EmptyState, ErrorBanner, errorMessage } from '@/components/ui/states';
 import { Switch } from '@/components/ui/switch';
 import {
   useCategories,
@@ -56,7 +59,7 @@ export default function ProductsPage() {
       .filter((g) => g.items.length > 0);
   }, [products.data, categories.data, q, onlyUnavailable]);
 
-  if (categories.isPending || products.isPending) return <Loading />;
+  if (categories.isPending || products.isPending) return <ListSkeleton rows={7} />;
   if (categories.error || products.error) {
     return <ErrorBanner error={categories.error ?? products.error} />;
   }
@@ -83,7 +86,7 @@ export default function ProductsPage() {
   const unavailableCount = products.data.filter((p) => !p.isAvailable).length;
 
   return (
-    <section className="max-w-[900px]">
+    <section className="enter max-w-[900px]">
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <label className="relative min-w-0 flex-1 sm:max-w-[320px]">
           <Search
@@ -99,35 +102,27 @@ export default function ProductsPage() {
             className="pl-9"
           />
         </label>
-        <div
-          className="order-last flex w-full rounded-md bg-sunk p-0.5 text-sm sm:order-none sm:w-auto"
-          role="group"
-          aria-label="Filtro"
-        >
-          {[
-            [false, 'Todos'],
-            [true, `No disponibles${unavailableCount ? ` (${unavailableCount})` : ''}`],
-          ].map(([value, label]) => (
-            <button
-              key={String(value)}
-              type="button"
-              aria-pressed={onlyUnavailable === value}
-              onClick={() => setOnlyUnavailable(value as boolean)}
-              className={cn(
-                'grow rounded-[7px] px-3 py-1.5 font-medium text-mute transition-colors sm:grow-0',
-                onlyUnavailable === value && 'bg-panel text-ink shadow-mise',
-              )}
-            >
-              {label as string}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          label="Filtro"
+          className="order-last w-full sm:order-none sm:w-auto"
+          itemClassName="grow sm:grow-0"
+          value={onlyUnavailable ? 'unavailable' : 'all'}
+          onChange={(v) => setOnlyUnavailable(v === 'unavailable')}
+          options={[
+            { value: 'all', label: 'Todos' },
+            {
+              value: 'unavailable',
+              label: `No disponibles${unavailableCount ? ` (${unavailableCount})` : ''}`,
+            },
+          ]}
+        />
         {branch && (
           <p className="w-full text-xs text-mute sm:order-last">
             Los interruptores marcan la disponibilidad en {branch.name}.
           </p>
         )}
-        <Button asChild className="ml-auto">
+        <RefreshButton className="ml-auto" keys={[['catalog']]} />
+        <Button asChild>
           <Link href="/admin/carta/productos/nuevo" aria-label="Nuevo producto">
             <Plus aria-hidden />
             <span>

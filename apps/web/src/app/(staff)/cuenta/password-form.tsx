@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ApiRequestError, api } from '@/lib/api-client';
+import { saveForm, useUnsavedGuard } from '@/lib/unsaved';
 
 const formSchema = changePasswordSchema
   .and(z.object({ repeat: z.string() }))
@@ -38,7 +39,7 @@ export function PasswordForm() {
     register,
     handleSubmit,
     reset,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<FormValues>({ resolver: zodResolver(formSchema), mode: 'onTouched' });
 
   const change = useMutation({
@@ -47,12 +48,23 @@ export function PasswordForm() {
     onSuccess: () => reset(),
   });
 
-  const onSubmit = handleSubmit(({ currentPassword, newPassword }) =>
-    change.mutate({ currentPassword, newPassword }),
-  );
+  const submit = async ({ currentPassword, newPassword }: FormValues) => {
+    try {
+      await change.mutateAsync({ currentPassword, newPassword });
+      return true;
+    } catch {
+      return false; // El error queda a la vista arriba del formulario.
+    }
+  };
+  useUnsavedGuard({
+    dirty: isDirty,
+    onSave: saveForm(handleSubmit, submit),
+    onDiscard: () => reset(),
+    description: 'La contraseña no se cambió.',
+  });
 
   return (
-    <form onSubmit={onSubmit} noValidate className="max-w-[420px]">
+    <form onSubmit={handleSubmit(submit)} noValidate className="max-w-[420px]">
       {change.isSuccess && (
         <div
           role="status"

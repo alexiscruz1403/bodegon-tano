@@ -14,6 +14,8 @@ const envSchema = z.object({
   CORS_ORIGIN: z.string().default('http://localhost:3000'),
   /** URL pública del front: los QR de las mesas apuntan a ${PUBLIC_WEB_URL}/m/{qrToken}. */
   PUBLIC_WEB_URL: z.url().default('http://localhost:3000'),
+  /** Caché de lectura (opcional: sin esta variable todo se lee de Postgres). */
+  REDIS_URL: optional(z.url({ protocol: /^rediss?$/ })),
   // Cloudflare R2 (opcional en dev y CI: sin estas variables la subida de imágenes responde 503)
   R2_ACCOUNT_ID: optional(z.string()),
   R2_ACCESS_KEY_ID: optional(z.string()),

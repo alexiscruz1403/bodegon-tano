@@ -18,7 +18,9 @@ import { StatusBadge } from '@/components/orders/status-badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
-import { EmptyState, ErrorBanner, Loading } from '@/components/ui/states';
+import { RefreshButton } from '@/components/ui/refresh-button';
+import { ListSkeleton } from '@/components/ui/skeleton';
+import { EmptyState, ErrorBanner } from '@/components/ui/states';
 import { useCurrentBranch } from '@/lib/branch';
 import { useAreas, useWaiters } from '@/lib/floor';
 import { formatDateTime, formatMoney } from '@/lib/format';
@@ -97,7 +99,10 @@ export function OrdersHistory() {
 
   return (
     <section>
-      <h1 className="mb-1 text-3xl tracking-tight">Pedidos</h1>
+      <div className="mb-1 flex items-center justify-between gap-3">
+        <h1 className="text-3xl tracking-tight">Pedidos</h1>
+        <RefreshButton keys={[['orders']]} />
+      </div>
       <p className="mb-5 text-mute">
         {user?.role === 'WAITER'
           ? 'Los pedidos que cargaste o atendiste.'
@@ -225,7 +230,7 @@ export function OrdersHistory() {
       </div>
 
       {list.isPending ? (
-        <Loading />
+        <ListSkeleton rows={8} />
       ) : list.isError ? (
         <ErrorBanner error={list.error} />
       ) : list.data.data.length === 0 ? (
@@ -239,7 +244,7 @@ export function OrdersHistory() {
           {/* Mobile: tarjetas; la tabla queda para pantallas anchas. */}
           <ul
             className={cn(
-              'overflow-hidden rounded-xl bg-panel shadow-mise sm:hidden',
+              'enter overflow-hidden rounded-xl bg-panel shadow-mise sm:hidden',
               list.isPlaceholderData && 'opacity-70',
             )}
           >
@@ -268,7 +273,7 @@ export function OrdersHistory() {
           </ul>
           <div
             className={cn(
-              'hidden overflow-x-auto rounded-xl bg-panel shadow-mise sm:block',
+              'enter relative hidden overflow-x-auto rounded-xl bg-panel shadow-mise sm:block',
               list.isPlaceholderData && 'opacity-70',
             )}
           >

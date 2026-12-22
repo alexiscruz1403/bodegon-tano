@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { type ModifierGroup, Role } from '@gastro/shared';
+import { CacheService } from '../../common/cache/cache.service';
 import { type RequestUser } from '../../common/decorators/current-user.decorator';
 import { money } from '../../common/money';
 import { type Prisma } from '../../generated/prisma/client';
@@ -49,9 +50,16 @@ const OPTION_IN_USE =
 
 @Injectable()
 export class ModifierGroupsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly cache: CacheService,
+  ) {}
 
-  async list(restaurantId: string): Promise<ModifierGroup[]> {
+  list(restaurantId: string): Promise<ModifierGroup[]> {
+    return this.cache.wrap(restaurantId, 'modifier-groups', () => this.load(restaurantId));
+  }
+
+  private async load(restaurantId: string): Promise<ModifierGroup[]> {
     const rows = await this.prisma.modifierGroup.findMany({
       where: { restaurantId },
       orderBy: { name: 'asc' },

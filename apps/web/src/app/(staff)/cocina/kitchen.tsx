@@ -1,16 +1,7 @@
 'use client';
 
 import { type KitchenOrder } from '@gastro/shared';
-import {
-  ChefHat,
-  Loader2,
-  Maximize,
-  Minimize,
-  ToggleRight,
-  Volume2,
-  VolumeX,
-  WifiOff,
-} from 'lucide-react';
+import { ChefHat, Maximize, Minimize, ToggleRight, Volume2, VolumeX, WifiOff } from 'lucide-react';
 import Link from 'next/link';
 import {
   type ComponentProps,
@@ -22,8 +13,10 @@ import {
 } from 'react';
 import { toast } from 'sonner';
 import { KitchenTicket } from '@/components/kitchen/kitchen-ticket';
+import { RefreshButton } from '@/components/ui/refresh-button';
+import { TicketsSkeleton } from '@/components/ui/skeleton';
 import { errorMessage } from '@/components/ui/states';
-import { useItemStatus, useKitchenOrders, useKitchenStatus } from '@/lib/orders';
+import { orderKeys, useItemStatus, useKitchenOrders, useKitchenStatus } from '@/lib/orders';
 import { useRealtimeStatus } from '@/lib/realtime';
 import { useCurrentBranch } from '@/lib/branch';
 import { useFullscreen, useServiceWorker, useWakeLock } from '@/lib/kitchen-device';
@@ -158,6 +151,10 @@ export function Kitchen() {
           />
           {realtime.connected ? 'En vivo' : 'Conectando'}
         </span>
+        <RefreshButton
+          className="rounded-[10px] bg-k-raise text-k-ink hover:bg-k-sel hover:text-k-ink"
+          keys={[orderKeys.kitchen(branch?.id ?? '-')]}
+        />
         <KitchenButton
           aria-pressed={sound}
           onClick={() => {
@@ -193,9 +190,7 @@ export function Kitchen() {
 
       <div className="grow">
         {query.isPending ? (
-          <div className="grid min-h-[470px] place-items-center text-k-mute" role="status">
-            <Loader2 className="size-6 animate-spin" aria-label="Cargando pedidos" />
-          </div>
+          <TicketsSkeleton />
         ) : query.error && !query.data ? (
           <p role="alert" className="p-6 text-k-late">
             {errorMessage(query.error)}

@@ -15,7 +15,9 @@ import { toast } from 'sonner';
 import { StatusBadge } from '@/components/orders/status-badge';
 import { Button } from '@/components/ui/button';
 import { HoldButton } from '@/components/ui/hold-button';
-import { Loading, errorMessage } from '@/components/ui/states';
+import { RefreshButton } from '@/components/ui/refresh-button';
+import { DetailSkeleton } from '@/components/ui/skeleton';
+import { errorMessage } from '@/components/ui/states';
 import { ApiRequestError } from '@/lib/api-client';
 import { formatMoney, formatTime } from '@/lib/format';
 import { orderKeys, useCancelTracking, useTracking } from '@/lib/orders';
@@ -54,7 +56,13 @@ export function TrackingView({ token }: { token: string }) {
   const offline = isError || (live && realtime.offlineSince !== null);
   const now = useMinuteClock();
 
-  if (isPending) return <Loading />;
+  if (isPending) {
+    return (
+      <main className="mx-auto min-h-dvh max-w-[560px] bg-panel px-[18px] pt-6 pb-10 sm:my-6 sm:min-h-0 sm:rounded-3xl sm:shadow-mise">
+        <DetailSkeleton rows={5} />
+      </main>
+    );
+  }
   if (!order) {
     const notFound = error instanceof ApiRequestError && error.status === 404;
     return (
@@ -95,7 +103,10 @@ export function TrackingView({ token }: { token: string }) {
           </p>
         </div>
         <div className="text-right">
-          <StatusBadge status={order.status} />
+          <span className="flex items-center gap-1">
+            <StatusBadge status={order.status} />
+            <RefreshButton className="-mr-2" keys={[orderKeys.tracking(token)]} />
+          </span>
           {!cancelled && order.status !== 'DELIVERED' && (
             <p className="mt-2 text-xs text-ok" aria-live="polite">
               {offline ? '' : realtime.connected ? 'En vivo' : ''}

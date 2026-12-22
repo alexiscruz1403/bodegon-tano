@@ -8,7 +8,6 @@ import {
   ClipboardList,
   LayoutDashboard,
   LayoutGrid,
-  Loader2,
   LogOut,
   Menu,
   type LucideIcon,
@@ -23,12 +22,14 @@ import {
 import * as Dialog from '@radix-ui/react-dialog';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
+import { ShellSkeleton } from '@/components/ui/skeleton';
 import { useCurrentBranch, useSelectBranch } from '@/lib/branch';
 import { useStaffRealtime } from '@/lib/realtime';
 import { useLogout, useSession } from '@/lib/session';
+import { requestLeave } from '@/lib/unsaved';
 import { cn } from '@/lib/utils';
 
 const ICONS: Record<string, LucideIcon> = {
@@ -47,6 +48,26 @@ const ICONS: Record<string, LucideIcon> = {
 /** Pantallas sin márgenes: la cocina (tablet) y el editor del plano (lienzo + panel). */
 const FULL_BLEED = [/^\/cocina(\/|$)/, /^\/admin\/salones\/[^/]+\/editor$/];
 
+/**
+ * Fundido corto al cambiar de pantalla. Solo opacidad y sin remontar: un `transform` rompería las
+ * barras fijas. Una sección con pestañas puede marcar con `data-page` la parte que cambia. La
+ * cocina no se anima.
+ */
+function usePageFade(pathname: string) {
+  const ref = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current?.querySelector('[data-page]') ?? ref.current;
+    if (!el || typeof el.animate !== 'function' || pathname.startsWith('/cocina')) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const fade = el.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: 180,
+      easing: 'cubic-bezier(0.23, 1, 0.32, 1)',
+    });
+    return () => fade.cancel();
+  }, [pathname]);
+  return ref;
+}
+
 export function StaffShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -55,6 +76,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const branch = useCurrentBranch();
   const selectBranch = useSelectBranch();
+  const main = usePageFade(pathname);
   useStaffRealtime(Boolean(user));
 
   useEffect(() => {
@@ -64,11 +86,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
   }, [isPending, user, pathname, router]);
 
   if (!user) {
-    return (
-      <div className="grid min-h-dvh place-items-center text-mute" role="status">
-        <Loader2 className="size-5 animate-spin" aria-label="Cargando" />
-      </div>
-    );
+    return <ShellSkeleton />;
   }
 
   const allowed = canAccessRoute(user.role, pathname);
@@ -85,8 +103,11 @@ export function StaffShell({ children }: { children: ReactNode }) {
             <select
               value={branch.id}
               onChange={(e) => {
-                selectBranch(e.target.value);
-                onNavigate?.();
+                const id = e.target.value;
+                requestLeave(() => {
+                  selectBranch(id);
+                  onNavigate?.();
+                });
               }}
               className="-ml-1 w-full cursor-pointer rounded-md border-0 bg-transparent py-1 pr-6 pl-1 text-sm font-semibold hover:bg-sunk focus-visible:ring-2 focus-visible:ring-acc focus-visible:outline-none"
             >
@@ -144,7 +165,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
           size="sm"
           className="mt-1 w-full justify-start"
           disabled={logout.isPending}
-          onClick={onLogout}
+          onClick={() => requestLeave(onLogout)}
         >
           <LogOut aria-hidden />
           Salir
@@ -167,7 +188,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
             <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40 data-[state=closed]:animate-[fade-out_140ms_ease-in] data-[state=open]:animate-[fade-in_180ms_ease-out]" />
             <Dialog.Content
               aria-describedby={undefined}
-              className="fixed inset-y-0 left-0 z-50 flex w-[min(300px,85vw)] flex-col overflow-y-auto bg-panel p-3 pb-[max(12px,env(safe-area-inset-bottom))] shadow-mise-lg focus:outline-none data-[state=open]:animate-[drawer-right_280ms_var(--ease-drawer)]"
+              className="fixed inset-y-0 left-0 z-50 flex w-[min(300px,85vw)] flex-col overflow-y-auto bg-panel p-3 pb-[max(12px,env(safe-area-inset-bottom))] shadow-mise-lg focus:outline-none data-[state=closed]:animate-[drawer-left_200ms_ease-in] data-[state=open]:animate-[drawer-right_280ms_var(--ease-drawer)]"
             >
               <Dialog.Title className="sr-only">Secciones</Dialog.Title>
               <Dialog.Close
@@ -200,7 +221,10 @@ export function StaffShell({ children }: { children: ReactNode }) {
       </nav>
 
       {/* Cocina y editor del plano ocupan todo el alto y el ancho, sin márgenes. */}
-      <main className={cn('min-w-0', fullBleed ? 'flex flex-col' : 'px-4 pt-5 pb-10 sm:p-8')}>
+      <main
+        ref={main}
+        className={cn('min-w-0', fullBleed ? 'flex flex-col' : 'px-4 pt-5 pb-10 sm:p-8')}
+      >
         {allowed ? (
           children
         ) : (

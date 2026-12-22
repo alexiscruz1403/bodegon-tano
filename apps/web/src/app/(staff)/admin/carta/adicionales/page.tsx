@@ -5,13 +5,15 @@ import { ListPlus, Pencil, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { EmptyState, ErrorBanner, Loading } from '@/components/ui/states';
+import { RefreshButton } from '@/components/ui/refresh-button';
+import { ListSkeleton } from '@/components/ui/skeleton';
+import { EmptyState, ErrorBanner } from '@/components/ui/states';
 import { useModifierGroups } from '@/lib/catalog';
 import { formatMoney } from '@/lib/format';
 
 export default function ModifierGroupsPage() {
   const { data: groups, isPending, error } = useModifierGroups();
-  if (isPending) return <Loading />;
+  if (isPending) return <ListSkeleton />;
   if (error) return <ErrorBanner error={error} />;
 
   const newButton = (
@@ -33,8 +35,11 @@ export default function ModifierGroupsPage() {
   }
 
   return (
-    <section className="max-w-[860px]">
-      <div className="mb-4 flex justify-end">{newButton}</div>
+    <section className="enter max-w-[860px]">
+      <div className="mb-4 flex justify-end gap-2">
+        <RefreshButton keys={[['catalog']]} />
+        {newButton}
+      </div>
       {/* Mobile: tarjetas; la tabla no entra en 375 px. */}
       <ul className="grid gap-2 sm:hidden">
         {groups.map((g) => (
@@ -61,7 +66,7 @@ export default function ModifierGroupsPage() {
           </li>
         ))}
       </ul>
-      <div className="hidden overflow-x-auto rounded-xl bg-panel shadow-mise sm:block">
+      <div className="relative hidden overflow-x-auto rounded-xl bg-panel shadow-mise sm:block">
         <table className="w-full text-sm">
           <thead className="text-left text-xs text-mute">
             <tr className="border-b">
