@@ -38,11 +38,11 @@ import {
 } from './timing';
 
 /** Llegadas por minuto y por sucursal en la hora pico. */
-const TABLES_PER_MINUTE = 0.16;
-const ONLINE_PER_MINUTE = 0.12;
+const TABLES_PER_MINUTE = 0.24;
+const ONLINE_PER_MINUTE = 0.14;
 const COUNTER_PER_MINUTE = 0.05;
 /** Con esto en curso no llega nadie más: alguien está a cargo y todavía no avanzó. */
-const MAX_ACTIVE_ORDERS = 14;
+const MAX_ACTIVE_ORDERS = 18;
 const MAX_PENDING_ORDERS = 6;
 const MAX_OCCUPANCY = 0.75;
 /** Mesas que se ocupan solas (por QR) a un mozo que está usando una persona. */

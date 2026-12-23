@@ -75,7 +75,7 @@ function addDay(rows: HistoryRows, branch: HistoryBranch, date: string, rng: Rng
   const starts: number[] = [];
   for (const slot of slots) {
     const end = timeToMinutes(slot.closesAt) - LAST_ORDER_MINUTES;
-    for (let m = timeToMinutes(slot.opensAt) + 5; m < end; m += between(rng, 3, 9)) {
+    for (let m = timeToMinutes(slot.opensAt) + 5; m < end; m += between(rng, 1.5, 3.5)) {
       if (chance(rng, demand(m) * 0.8 * busiest)) starts.push(m);
     }
   }
