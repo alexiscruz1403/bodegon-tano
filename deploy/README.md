@@ -94,6 +94,7 @@ QR se mantienen. Primero, el backup:
 ```bash
 bash deploy/backup.sh
 bash deploy/app.sh run --rm migrate pnpm exec prisma db seed
+bash deploy/app.sh exec redis redis-cli FLUSHALL   # si no, la carta vieja dura hasta 5 minutos
 ```
 
 El login muestra los botones "Entrar como" si `SEED_DEMO_PASSWORD` está en `api.env`: `deploy/app.sh` la pasa al

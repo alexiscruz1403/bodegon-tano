@@ -71,6 +71,8 @@ export default defineConfig({
         NODE_ENV: 'test',
         PORT: String(API_PORT),
         DATABASE_URL: TEST_DB,
+        // Sin caché: los IDs del seed son fijos y se mezclaría con la de desarrollo.
+        REDIS_URL: '',
         CORS_ORIGIN: WEB_URL,
         PUBLIC_WEB_URL: WEB_URL,
         SWAGGER_ENABLED: 'false',
