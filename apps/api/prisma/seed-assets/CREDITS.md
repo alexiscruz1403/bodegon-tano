@@ -1,0 +1,76 @@
+# Fotos del seed
+
+Todas son de [Pexels](https://www.pexels.com/license/): uso libre, también comercial, sin atribución
+obligatoria. Están recortadas a 800x800 y convertidas a WebP. El nombre de cada archivo es la clave
+del producto en `src/modules/demo/seed/catalog.data.ts`.
+
+| Archivo                       | Origen                                 |
+| ----------------------------- | -------------------------------------- |
+| `agua-con-gas.webp`           | https://www.pexels.com/photo/4612341/  |
+| `agua-sin-gas.webp`           | https://www.pexels.com/photo/34199673/ |
+| `aperitivo-naranja.webp`      | https://www.pexels.com/photo/36631083/ |
+| `asado-tira.webp`             | https://www.pexels.com/photo/31917730/ |
+| `bife-chorizo.webp`           | https://www.pexels.com/photo/27643022/ |
+| `bondiola.webp`               | https://www.pexels.com/photo/5981144/  |
+| `brownie.webp`                | https://www.pexels.com/photo/15106329/ |
+| `cerveza-negra.webp`          | https://www.pexels.com/photo/19963544/ |
+| `cerveza-rubia.webp`          | https://www.pexels.com/photo/16814456/ |
+| `cheesecake.webp`             | https://www.pexels.com/photo/27959901/ |
+| `choripan.webp`               | https://www.pexels.com/photo/8279975/  |
+| `chorizo.webp`                | https://www.pexels.com/photo/27643034/ |
+| `cola.webp`                   | https://www.pexels.com/photo/8879617/  |
+| `cola-sin-azucar.webp`        | https://www.pexels.com/photo/34519683/ |
+| `empanada-caprese.webp`       | https://www.pexels.com/photo/13457628/ |
+| `empanada-carne.webp`         | https://www.pexels.com/photo/36905236/ |
+| `empanada-carne-picante.webp` | https://www.pexels.com/photo/37327430/ |
+| `empanada-humita.webp`        | https://www.pexels.com/photo/37025257/ |
+| `empanada-jamon-queso.webp`   | https://www.pexels.com/photo/8279711/  |
+| `empanada-pollo.webp`         | https://www.pexels.com/photo/30771118/ |
+| `empanada-verdura.webp`       | https://www.pexels.com/photo/13689919/ |
+| `ensalada-frutas.webp`        | https://www.pexels.com/photo/33369715/ |
+| `entrana.webp`                | https://www.pexels.com/photo/17303316/ |
+| `fernet.webp`                 | https://www.pexels.com/photo/20293341/ |
+| `flan.webp`                   | https://www.pexels.com/photo/10918153/ |
+| `gaseosa-naranja.webp`        | https://www.pexels.com/photo/12987271/ |
+| `gin-tonic.webp`              | https://www.pexels.com/photo/16841304/ |
+| `hamburguesa-azul.webp`       | https://www.pexels.com/photo/18713424/ |
+| `hamburguesa-cheddar.webp`    | https://www.pexels.com/photo/6697455/  |
+| `hamburguesa-clasica.webp`    | https://www.pexels.com/photo/10500520/ |
+| `hamburguesa-panceta.webp`    | https://www.pexels.com/photo/15010289/ |
+| `hamburguesa-pollo.webp`      | https://www.pexels.com/photo/9211149/  |
+| `hamburguesa-veggie.webp`     | https://www.pexels.com/photo/20722055/ |
+| `helado.webp`                 | https://www.pexels.com/photo/38371322/ |
+| `jugo-naranja.webp`           | https://www.pexels.com/photo/30900665/ |
+| `jugo-pomelo.webp`            | https://www.pexels.com/photo/11264639/ |
+| `jugo-verde.webp`             | https://www.pexels.com/photo/17612826/ |
+| `licuado-banana.webp`         | https://www.pexels.com/photo/12408949/ |
+| `licuado-frutilla.webp`       | https://www.pexels.com/photo/11410545/ |
+| `lima-limon.webp`             | https://www.pexels.com/photo/13061331/ |
+| `limonada.webp`               | https://www.pexels.com/photo/27551844/ |
+| `lomito.webp`                 | https://www.pexels.com/photo/36593598/ |
+| `milanesa-napolitana.webp`    | https://www.pexels.com/photo/29042349/ |
+| `milanesa-pollo.webp`         | https://www.pexels.com/photo/39028809/ |
+| `noquis.webp`                 | https://www.pexels.com/photo/38740945/ |
+| `omelette.webp`               | https://www.pexels.com/photo/15481458/ |
+| `panqueque.webp`              | https://www.pexels.com/photo/10386373/ |
+| `papas-fritas.webp`           | https://www.pexels.com/photo/8272622/  |
+| `pizza-calabresa.webp`        | https://www.pexels.com/photo/29829308/ |
+| `pizza-cuatro-quesos.webp`    | https://www.pexels.com/photo/15478006/ |
+| `pizza-especial.webp`         | https://www.pexels.com/photo/27582715/ |
+| `pizza-fugazzeta.webp`        | https://www.pexels.com/photo/6147817/  |
+| `pizza-muzzarella.webp`       | https://www.pexels.com/photo/33813633/ |
+| `pizza-napolitana.webp`       | https://www.pexels.com/photo/31450842/ |
+| `pizza-rucula.webp`           | https://www.pexels.com/photo/16677736/ |
+| `pollo-parrilla.webp`         | https://www.pexels.com/photo/37081053/ |
+| `provoleta.webp`              | https://www.pexels.com/photo/40048148/ |
+| `ravioles.webp`               | https://www.pexels.com/photo/34565210/ |
+| `sandwich-milanesa.webp`      | https://www.pexels.com/photo/13200851/ |
+| `sandwich-vegetariano.webp`   | https://www.pexels.com/photo/33755326/ |
+| `tiramisu.webp`               | https://www.pexels.com/photo/37934621/ |
+| `tonica.webp`                 | https://www.pexels.com/photo/9996446/  |
+| `tortilla-papas.webp`         | https://www.pexels.com/photo/14941249/ |
+| `tostado.webp`                | https://www.pexels.com/photo/15110222/ |
+| `vacio.webp`                  | https://www.pexels.com/photo/39836910/ |
+| `vermu.webp`                  | https://www.pexels.com/photo/34437244/ |
+| `vino-blanco.webp`            | https://www.pexels.com/photo/4330023/  |
+| `vino-tinto.webp`             | https://www.pexels.com/photo/14465764/ |

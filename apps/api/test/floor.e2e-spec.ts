@@ -147,7 +147,7 @@ describe('mesas, QR y subidas (e2e)', () => {
     };
 
     const res = await http.post('/api/v1/uploads/presign').set(s.as.ADMIN).send(body).expect(201);
-    expect(res.body.key).toMatch(new RegExp(`^gastronomico/products/${product.id}/.+[.]webp$`));
+    expect(res.body.key).toMatch(new RegExp(`^gastronomico-dev/products/${product.id}/.+[.]webp$`));
     expect(res.body.publicUrl).toBe(`https://assets.example.test/${res.body.key}`);
     expect(res.body.uploadUrl).toContain('X-Amz-Signature=');
 

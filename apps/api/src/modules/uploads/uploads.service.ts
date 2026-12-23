@@ -1,5 +1,3 @@
-import { DeleteObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import {
   BadRequestException,
   Injectable,
@@ -10,72 +8,40 @@ import { ConfigService } from '@nestjs/config';
 import { type PresignInput, type PresignResult } from '@gastro/shared';
 import { type Env } from '../../config/env';
 import { PrismaService } from '../../prisma/prisma.service';
+import { type R2Storage, r2From } from './r2-storage';
 import { type ParsedKey, buildKey, parseKey } from './upload-keys';
 
 const PRESIGN_TTL_SECONDS = 5 * 60;
 
-interface R2 {
-  client: S3Client;
-  bucket: string;
-  publicUrl: string;
-}
-
 /** URLs prefirmadas para que el navegador suba imágenes directo a Cloudflare R2. */
 @Injectable()
 export class UploadsService {
-  private readonly r2: R2 | null;
-  private readonly prefix: string;
+  private readonly r2: R2Storage | null;
 
   constructor(
     config: ConfigService<Env, true>,
     private readonly prisma: PrismaService,
   ) {
-    this.prefix = config.get('R2_PREFIX', { infer: true });
-    const accountId = config.get('R2_ACCOUNT_ID', { infer: true });
-    const accessKeyId = config.get('R2_ACCESS_KEY_ID', { infer: true });
-    const secretAccessKey = config.get('R2_SECRET_ACCESS_KEY', { infer: true });
-    const bucket = config.get('R2_BUCKET', { infer: true });
-    const publicUrl = config.get('R2_PUBLIC_URL', { infer: true });
-    this.r2 =
-      accountId && accessKeyId && secretAccessKey && bucket && publicUrl
-        ? {
-            client: new S3Client({
-              region: 'auto',
-              endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
-              credentials: { accessKeyId, secretAccessKey },
-            }),
-            bucket,
-            publicUrl: publicUrl.replace(/\/+$/, ''),
-          }
-        : null;
+    this.r2 = r2From(config);
   }
 
   async presign(restaurantId: string, input: PresignInput): Promise<PresignResult> {
     const r2 = this.requireR2();
     await this.assertOwned(restaurantId, input);
-    const key = buildKey(this.prefix, input);
-    const uploadUrl = await getSignedUrl(
-      r2.client,
-      new PutObjectCommand({
-        Bucket: r2.bucket,
-        Key: key,
-        ContentType: input.contentType,
-        ContentLength: input.size,
-      }),
-      { expiresIn: PRESIGN_TTL_SECONDS },
-    );
-    return { uploadUrl, publicUrl: `${r2.publicUrl}/${key}`, key };
+    const key = buildKey(r2.prefix, input);
+    const uploadUrl = await r2.presignPut(key, input.contentType, input.size, PRESIGN_TTL_SECONDS);
+    return { uploadUrl, publicUrl: r2.urlOf(key), key };
   }
 
   async remove(restaurantId: string, key: string): Promise<void> {
     const r2 = this.requireR2();
-    const parsed = parseKey(this.prefix, key);
+    const parsed = parseKey(r2.prefix, key);
     if (!parsed) throw new BadRequestException('La clave no corresponde a una imagen de la carta.');
     await this.assertOwned(restaurantId, parsed);
-    await r2.client.send(new DeleteObjectCommand({ Bucket: r2.bucket, Key: key }));
+    await r2.remove(key);
   }
 
-  private requireR2(): R2 {
+  private requireR2(): R2Storage {
     if (!this.r2) {
       throw new ServiceUnavailableException('La subida de imágenes no está configurada.');
     }
