@@ -80,11 +80,16 @@ bash deploy/app.sh exec redis redis-cli FLUSHALL
 
 ## Datos demo
 
-El deploy corre las migraciones pero **no** el seed. Si el seed suma datos (una sucursal o un usuario), en la VPS
-aparecen recién al volver a correrlo. Síntoma típico: un usuario del README que no puede entrar.
+`DEMO_MODE` está activo en `deploy/docker-compose.yml`: la API simula la actividad del local y **cada medianoche de
+Argentina borra todo y vuelve a cargar el seed**, incluidas las imágenes de R2 bajo `R2_PREFIX` que no son del seed
+(`products/` y `restaurants/`; los backups no se tocan). Si la API estaba apagada a esa hora, lo hace al arrancar.
+Necesita `SEED_DEMO_PASSWORD` en `api.env`: sin ella la API no arranca.
 
-**El seed borra y vuelve a crear el restaurante demo**: se pierden los pedidos, los cambios hechos a mano y los QR
-impresos. Primero, el backup:
+El deploy corre las migraciones pero **no** el seed. Si el seed cambia, se ve después de la medianoche; para verlo
+antes, hay que correrlo a mano.
+
+**El seed borra y vuelve a crear el restaurante demo**: se pierden los pedidos y los cambios hechos a mano. Los IDs y los
+QR se mantienen. Primero, el backup:
 
 ```bash
 bash deploy/backup.sh
@@ -92,7 +97,7 @@ bash deploy/app.sh run --rm migrate pnpm exec prisma db seed
 ```
 
 El login muestra los botones "Entrar como" si `SEED_DEMO_PASSWORD` está en `api.env`: `deploy/app.sh` la pasa al
-construir la web. Cualquier visitante puede entrar como administrador y cambiar los datos; se recuperan con el seed.
+construir la web. Cualquier visitante puede entrar como administrador y cambiar los datos; se recuperan con el reinicio.
 
 ## Backups
 
@@ -100,8 +105,11 @@ construir la web. Cualquier visitante puede entrar como administrador y cambiar 
 Cron del usuario `deploy` (`crontab -e`):
 
 ```
-15 4 * * * bash $HOME/apps/gastronomico/deploy/backup.sh >> $HOME/logs/backup-gastronomico.log 2>&1
+45 2 * * * bash $HOME/apps/gastronomico/deploy/backup.sh >> $HOME/logs/backup-gastronomico.log 2>&1
 ```
+
+Con el servidor en UTC son las 23:45 de Argentina: justo antes del reinicio de la demo, que es a las 03:00 UTC. Más
+tarde guardaría una base recién cargada.
 
 Restaurar: descargar el `.dump` y `docker exec -i portfolio-postgres pg_restore -U postgres -d gastronomico_db --clean < archivo.dump`.
 

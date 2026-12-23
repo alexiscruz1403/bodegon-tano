@@ -92,6 +92,16 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
     }
   }
 
+  /** Personal con alguna pantalla abierta en este momento. */
+  connectedUserIds(): Set<string> {
+    const ids = new Set<string>();
+    for (const socket of this.server?.sockets.values() ?? []) {
+      const user = (socket.data as SocketData).user;
+      if (user) ids.add(user.sub);
+    }
+    return ids;
+  }
+
   /** Rooms públicas: pantalla de retiro de una sucursal o seguimiento de un pedido. */
   @SubscribeMessage(JOIN_MESSAGE)
   async join(@ConnectedSocket() client: Socket, @MessageBody() body: unknown): Promise<JoinAck> {

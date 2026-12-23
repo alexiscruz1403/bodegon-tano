@@ -15,6 +15,8 @@ services:
       # Dominio público (CORS y enlaces de los QR). Pisa lo que diga api.env.
       CORS_ORIGIN: https://bodegontano.alexis-cruz.website
       PUBLIC_WEB_URL: https://bodegontano.alexis-cruz.website
+      # Actividad simulada y reinicio de los datos cada medianoche (ver "Datos demo" en README.md)
+      DEMO_MODE: 'true'
     # Solo ordena el arranque: si Redis se cae después, la API sigue leyendo de Postgres.
     depends_on: [redis]
     restart: unless-stopped

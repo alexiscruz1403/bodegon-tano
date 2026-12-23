@@ -16,6 +16,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { BranchesModule } from './modules/branches/branches.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
+import { DemoModule } from './modules/demo/demo.module';
 import { FloorModule } from './modules/floor/floor.module';
 import { HealthModule } from './modules/health/health.module';
 import { KitchenModule } from './modules/kitchen/kitchen.module';
@@ -69,6 +70,7 @@ const isTest = process.env.NODE_ENV === 'test';
     KitchenModule,
     DashboardModule,
     RealtimeModule,
+    DemoModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: ZodValidationPipe },

@@ -6,5 +6,6 @@ import { RealtimeService } from './realtime.service';
 @Module({
   imports: [OrdersModule],
   providers: [RealtimeGateway, RealtimeService],
+  exports: [RealtimeGateway],
 })
 export class RealtimeModule {}
