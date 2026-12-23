@@ -17,6 +17,8 @@ Contexto completo en `docs/SPEC.md` (local, no versionado). Diseño de pantallas
 - Prisma 7: cliente generado en `apps/api/src/generated/prisma` (no versionado), adapter `@prisma/adapter-pg`,
   datasource en `prisma.config.ts`. Los CHECK e índices parciales van en SQL dentro de las migraciones.
 - En Nest no usar `import type` para clases inyectadas (rompe la metadata de DI).
+- Demo viva en `apps/api/src/modules/demo` (`DEMO_MODE=true`): el seed vive ahí y `prisma/seed.ts` solo lo llama. IDs y
+  QR fijos (`seed/ids.ts`). Un producto nuevo necesita su foto en `apps/api/prisma/seed-assets/{key}.webp`.
 - UI: tokens Mise en `apps/web/src/app/globals.css` (Tailwind 4 `@theme`), nombres de shadcn como alias.
 - Next 16 usa `src/proxy.ts` (ex middleware).
 - Git: Conventional Commits, ramas `feat/<tema>`, PR con CI verde.

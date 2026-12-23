@@ -7,5 +7,6 @@ import { TableSessionsService } from './table-sessions.service';
 @Module({
   controllers: [FloorController, TableSessionsController],
   providers: [FloorService, TableSessionsService],
+  exports: [TableSessionsService],
 })
 export class FloorModule {}

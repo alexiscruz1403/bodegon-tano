@@ -18,7 +18,8 @@
     "CORS_ORIGIN",
     "SWAGGER_ENABLED",
     "PORT",
-    "SEED_DEMO_PASSWORD"
+    "SEED_DEMO_PASSWORD",
+    "DEMO_MODE"
   ],
   "tasks": {
     "build": {

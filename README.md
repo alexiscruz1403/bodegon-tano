@@ -43,6 +43,8 @@ código. Nada se recarga: todo llega por socket.
 - **Apps instalables (PWA)**: una por rol (Administración, Caja, Salón y Cocina) y una por sucursal para el
   cliente, con un banner para instalarlas. Requieren HTTPS. En iPhone y iPad el banner muestra los
   pasos, porque iOS no permite abrir la instalación desde un botón.
+- **Demo viva**: tres sucursales que trabajan solas (pedidos, cocina, cobros y mesas) y vuelven a los datos
+  iniciales cada medianoche.
 - **Uso sin conexión**: las pantallas abren con lo último guardado, un aviso muestra el corte y los cambios de
   la cocina y la caja se envían solos al volver.
 
@@ -130,6 +132,27 @@ Socket.IO en el namespace `/realtime` (path `/socket.io`, mismo origen que la we
 - Tampoco salen solos los cambios de más de 30 minutos ni los cobros cuyo total cambió: piden "Enviar igual" o
   "Descartar".
 
+## Demo viva
+
+Con `DEMO_MODE=true` la API simula al personal y a los clientes de las tres sucursales (`modules/demo`). Usa los
+mismos servicios que las pantallas, así que cada acción pasa por los permisos, queda en el historial y llega por
+socket.
+
+| Quién    | Qué hace solo                                                                              |
+| -------- | ------------------------------------------------------------------------------------------ |
+| Clientes | Piden online o por QR dentro del horario, con más movimiento al almuerzo y a la cena       |
+| Caja     | Confirma, rechaza algunos pedidos simulados, carga los de mostrador, cobra y entrega       |
+| Cocina   | Prepara ítem por ítem: la mayoría a tiempo, una parte con demora y nunca más de 38 minutos |
+| Mozos    | Abren mesas, toman el pedido, lo llevan, suman postres o bebidas y cierran cuando se cobró |
+
+- **Si alguien entra con un usuario, sus tareas pasan a ser manuales**: solo las de ese usuario. La simulación las
+  retoma cuando toca Salir o unos 20 minutos después de cerrar la pantalla. Administración no frena nada.
+- Los pedidos online de una persona real nunca se rechazan solos.
+- 20 minutos después del cierre se termina, cobra y entrega lo pendiente. Lo que esté a cargo de una persona queda
+  como ella lo deje.
+- **Reinicio diario**: a la medianoche de Argentina se borra todo, incluidas las imágenes subidas a R2, y se
+  vuelve a cargar el seed. Los IDs y los QR no cambian.
+
 ## Estructura
 
 ```
@@ -154,7 +177,7 @@ cp apps/api/.env.example apps/api/.env
 cp apps/web/.env.example apps/web/.env.local
 pnpm db:up          # PostgreSQL (bases gastronomico_dev y gastronomico_test) y Redis en Docker
 pnpm db:migrate     # aplica las migraciones
-pnpm db:seed        # restaurante demo, usuarios y carta
+pnpm db:seed        # tres sucursales, usuarios, carta con fotos y pedidos de los últimos 7 días
 pnpm dev            # web en http://localhost:3000, API en http://localhost:4000
 ```
 
@@ -176,26 +199,36 @@ Abrí cada pantalla en una ventana distinta (o en otro navegador) para ver los c
 | Cocina             | http://localhost:3000/cocina (usuario `cocina@`)    |
 | Pantalla de retiro | http://localhost:3000/pantalla/bodegon-tano/palermo |
 
-El plano y los QR de cada salón están en Administración, Salones y mesas. Palermo no tiene horarios
-cargados (siempre abierta, para probar a cualquier hora); Belgrano tiene horario de mediodía y noche, un
-cierre por Navidad y un producto que solo ahí figura sin stock.
+El plano y los QR de cada salón están en Administración, Salones y mesas. Las fotos se cargan solo con R2
+configurado.
+
+| Sucursal  | Horario                                                                   |
+| --------- | ------------------------------------------------------------------------- |
+| Palermo   | Todos los días de 9:00 a 23:30                                            |
+| Belgrano  | Martes a domingo de 12:00 a 15:30 y de 19:30 a 23:30, cerrada por Navidad |
+| San Telmo | Todos los días de 12:00 a 23:00                                           |
+
+Para probar a cualquier hora, `SEED_ALWAYS_OPEN=true pnpm db:seed` carga las sucursales sin horarios. Para ver la
+demo moverse sola, `DEMO_MODE=true` en `apps/api/.env`.
 
 ### Usuarios demo
 
 Todos usan la contraseña definida en `SEED_DEMO_PASSWORD` (por defecto `demo-almacen-2026`).
 
-| Rol            | Email                            | Entra a   |
-| -------------- | -------------------------------- | --------- |
-| Administración | `admin@bodegontano.demo`         | `/admin`  |
-| Caja           | `caja@bodegontano.demo`          | `/caja`   |
-| Mozo           | `mozo@bodegontano.demo`          | `/salon`  |
-| Cocina         | `cocina@bodegontano.demo`        | `/cocina` |
-| Mozo Belgrano  | `mozo.belgrano@bodegontano.demo` | `/salon`  |
+| Rol            | Email                     | Entra a   |
+| -------------- | ------------------------- | --------- |
+| Administración | `admin@bodegontano.demo`  | `/admin`  |
+| Caja           | `caja@bodegontano.demo`   | `/caja`   |
+| Mozo           | `mozo@bodegontano.demo`   | `/salon`  |
+| Cocina         | `cocina@bodegontano.demo` | `/cocina` |
+
+Son los de Palermo, que además tiene `mozo2@` y `mozo3@`. En las otras sucursales, el nombre lleva el sufijo
+`.belgrano` o `.santelmo`: por ejemplo, `caja.belgrano@bodegontano.demo` o `mozo2.santelmo@bodegontano.demo`.
 
 Con `NEXT_PUBLIC_DEMO_PASSWORD` definida al compilar la web, el login muestra botones para entrar con un clic como
 Administración, Caja, Mozo o Cocina. Esa contraseña queda en el código público de la página: es solo para la demo.
 
-El admin ve las dos sucursales y cambia entre ellas desde el panel; el resto, solo las asignadas.
+El admin ve las tres sucursales y cambia entre ellas desde el panel; el resto, solo las asignadas.
 
 ## Scripts
 

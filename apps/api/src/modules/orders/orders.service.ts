@@ -43,7 +43,6 @@ import {
   statusTimestampField,
 } from '@gastro/shared';
 import { BranchAccessService } from '../../common/branch-access.service';
-import { branchAvailability } from '../../common/branch-availability';
 import { BranchScheduleService } from '../../common/branch-schedule.service';
 import { type RequestUser } from '../../common/decorators/current-user.decorator';
 import { money } from '../../common/money';
@@ -57,8 +56,9 @@ import {
   tableOwnership,
   waiterFor,
 } from '../floor/table-session.tx';
+import { loadCatalog } from './catalog-loader';
 import { ORDER_DOMAIN_EVENT, type OrderDomainEvent } from './order-events';
-import { type CatalogProduct, type PricedLine, priceOrderItems } from './order-pricing';
+import { type PricedLine, priceOrderItems } from './order-pricing';
 
 type Tx = Prisma.TransactionClient;
 
@@ -314,43 +314,9 @@ export class OrdersService {
     branchId: string,
     items: OrderItemInputParsed[],
   ) {
-    const available = await branchAvailability(tx, branchId);
-    const rows = await tx.product.findMany({
-      where: {
-        id: { in: [...new Set(items.map((i) => i.productId))] },
-        restaurantId,
-        isActive: true,
-      },
-      include: {
-        variants: { where: { isActive: true } },
-        modifierGroups: { include: { group: { include: { options: true } } } },
-      },
-    });
-    const products: CatalogProduct[] = rows.map((p) => ({
-      id: p.id,
-      name: p.name,
-      prepTimeMinutes: p.prepTimeMinutes,
-      basePrice: money(p.basePrice),
-      isAvailable: available(p.id, p.isAvailable),
-      variants: p.variants.map((v) => ({
-        id: v.id,
-        name: v.name,
-        price: money(v.price),
-        isDefault: v.isDefault,
-      })),
-      modifierGroups: p.modifierGroups.map(({ group: g }) => ({
-        id: g.id,
-        name: g.name,
-        minSelect: g.minSelect,
-        maxSelect: g.maxSelect,
-        options: g.options.map((opt) => ({
-          id: opt.id,
-          name: opt.name,
-          priceDelta: money(opt.priceDelta),
-          isAvailable: opt.isAvailable,
-        })),
-      })),
-    }));
+    const products = await loadCatalog(tx, restaurantId, branchId, [
+      ...new Set(items.map((i) => i.productId)),
+    ]);
     const result = priceOrderItems(products, items);
     if (!result.ok) {
       throw new ConflictException({
