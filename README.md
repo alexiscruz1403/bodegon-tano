@@ -1,75 +1,134 @@
 # Bodegón Tano
 
-Sistema de gestión gastronómica. Demo: https://bodegontano.alexis-cruz.website
+Restaurant management platform: a public menu with QR ordering, a cashier desk, a live floor plan, a real-time kitchen display and a pickup screen, for one or more branches. The interface is in Spanish, for restaurants in Argentina.
 
-Plataforma para que restaurantes gestionen pedidos en el salón, para retirar y online: carta pública por QR,
-pantalla de cocina en tiempo real y pantalla de pedidos listos. Proyecto de portfolio fullstack.
+**Demo:** [bodegontano.alexis-cruz.website](https://bodegontano.alexis-cruz.website) (in **Panel del personal**, the "Entrar como..." buttons open each role with one click)
 
-**Stack:** Next.js (App Router), NestJS, Socket.IO, PostgreSQL + Prisma, Redis, TypeScript estricto, pnpm + Turborepo.
+![Demo of an online order: the customer orders, the cashier confirms, the kitchen prepares it, the pickup screen calls the number and the counter hands it over](.github/media/demo.gif)
 
-> Estado: **Etapas 0 a 6 completas** (MVP, tiempo real, salón y mesas, multi-sucursal, resumen del día, QR en
-> PDF, apps instalables y modo claro).
+One online order across four screens: the customer orders from the menu, the cashier confirms, the kitchen prepares it, the pickup screen and the customer's phone find out instantly, and the counter hands it over with a number and a code. Nothing is reloaded: every change arrives over a socket.
 
-![Demo: pedido online, caja, cocina, pantalla de retiro y entrega con código](.github/media/demo.gif)
+## Stack
 
-El recorrido del GIF: el cliente pide desde la carta, la caja confirma, la cocina lo empieza y lo marca listo,
-la pantalla de retiro y el celular del cliente se enteran al instante, y el mostrador lo entrega con número y
-código. Nada se recarga: todo llega por socket.
+| Layer     | Technology                                                                                  |
+| --------- | ------------------------------------------------------------------------------------------- |
+| Web       | Next.js 16 (App Router), React 19, Tailwind CSS 4, TanStack Query, Zustand, React Hook Form |
+| API       | NestJS 11, Prisma 7 (PostgreSQL 17), Redis 7 (ioredis), nestjs-zod, Swagger, pino           |
+| Real time | Socket.IO                                                                                   |
+| Offline   | Custom service worker, IndexedDB (`idb-keyval`), TanStack Query persistence                 |
+| Storage   | Cloudflare R2 (S3-compatible API, presigned URLs)                                           |
+| Tests     | Vitest, Supertest, Testing Library, Playwright                                              |
+| Tooling   | Strict TypeScript, pnpm workspaces, Turborepo, ESLint, Prettier                             |
+| Infra     | Docker, Caddy, GitHub Actions, shared VPS                                                   |
 
-## Qué hace
+## Features
 
-- **Carta pública** por sucursal (`/r/[restaurante]/[sucursal]`) y por QR de mesa (`/m/[qrToken]`), con
-  variantes, adicionales, notas y disponibilidad en vivo. Fuera del horario de la sucursal muestra el local
-  cerrado, cuándo abre y no toma pedidos.
-- **Pedidos** para mesa, para retirar u online, con máquina de estados compartida entre API y web
-  (pendiente, confirmado, en preparación, listo, entregado, cancelado).
-- **Caja y salón**: confirmar, modificar, cancelar y cobrar; entrega por número + código de 4 caracteres.
-- **Cocina (KDS)**: tickets por orden de llegada con reloj contra el tiempo estimado, avisos de nuevo,
-  modificado y demorado, sonido para pedidos nuevos, atajos de teclado y estado por ítem (tocar un ítem lo
-  pasa a preparando y a listo; con todos listos, el pedido queda listo).
-- **Seguimiento del cliente** (`/pedido/[token]`) y **pantalla de retiro** para la TV del local
-  (`/pantalla/[restaurante]/[sucursal]`), sin datos personales.
-- **Salón y mesas**: plano en vivo para el mozo con estados (libre, ocupada, reservada), mesas propias,
-  pedidos que se suman a la sesión de la mesa con su total, transferencias entre mesas y cierre que avisa si
-  falta entregar algo. La caja puede cerrar la mesa registrando el cobro de lo pendiente. Un pedido por QR en
-  una mesa libre la abre sola.
-- **Multi-sucursal**: selector de sucursal en el panel, usuarios asignados a una o más sucursales (validado
-  en la API), horarios con franjas que cruzan medianoche, cierres excepcionales y disponibilidad de
-  productos por sucursal.
-- **Historial** con filtros por fecha, estado, tipo, mozo, mesa y cobro (guardados en la URL) y detalle con
-  línea de tiempo.
-- **Administración**: carta, sucursales, salones con editor visual del plano (arrastrar, forma, tamaño,
-  rotación y capacidad), QR por mesa, usuarios y roles.
-- **Apps instalables (PWA)**: una por rol (Administración, Caja, Salón y Cocina) y una por sucursal para el
-  cliente, con un banner para instalarlas. Requieren HTTPS. En iPhone y iPad el banner muestra los
-  pasos, porque iOS no permite abrir la instalación desde un botón.
-- **Demo viva**: tres sucursales que trabajan solas (pedidos, cocina, cobros y mesas) y vuelven a los datos
-  iniciales cada medianoche.
-- **Uso sin conexión**: las pantallas abren con lo último guardado, un aviso muestra el corte y los cambios de
-  la cocina y la caja se envían solos al volver.
+- **Public menu** per branch and per table QR, with variants, extras, notes and live availability. Outside opening hours it shows that the branch is closed and when it opens, and takes no orders.
+- **Orders** for a table, for pickup or online, with one state machine shared by the API and the web: pending, confirmed, preparing, ready, delivered, cancelled.
+- **Order tracking and pickup screen:** customers follow their order from the phone, and the TV at the counter calls the numbers without showing personal data.
+- **Cashier:** confirm, edit, cancel and charge orders; hand them over with the order number and a 4-character code.
+- **Kitchen display:** tickets in order of arrival with a clock against the estimated time, alerts for new, changed and late orders, sound, keyboard shortcuts and status per item.
+- **Floor and tables:** live floor plan for waiters, with their own tables, orders that add up in the table session, transfers between tables, and a closing step that warns about undelivered orders. The cashier can charge and close in one step. A QR order on a free table opens it.
+- **Multiple branches:** branch switcher, users assigned to one or more branches (enforced by the API), opening hours that can cross midnight, special closures and product availability per branch.
+- **Administration:** daily summary, menu, branches, users and roles, a visual floor plan editor (drag, shape, size, rotation, capacity) and table QR codes as PDF.
+- **Order history** with filters by date, status, type, waiter, table and payment, kept in the URL, and a timeline per order.
+- **Light and dark mode**, following the system by default.
 
-## Arquitectura
+### Gallery
+
+<table>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset=".github/readme/cashier-dark.png">
+        <img alt="Cashier: the list of orders with their status, and an online order waiting to be confirmed" src=".github/readme/cashier-light.png">
+      </picture>
+      <p align="center">Cashier</p>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset=".github/readme/kitchen-dark.png">
+        <img alt="Kitchen display: tickets in order of arrival, each with its clock, items and next action" src=".github/readme/kitchen-light.png">
+      </picture>
+      <p align="center">Kitchen display</p>
+    </td>
+  </tr>
+  <tr>
+    <td>
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset=".github/readme/floor-dark.png">
+        <img alt="Waiter's floor plan with free and occupied tables, and a table with an order ready to be served" src=".github/readme/floor-light.png">
+      </picture>
+      <p align="center">Floor plan</p>
+    </td>
+    <td>
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset=".github/readme/pickup-dark.png">
+        <img alt="Pickup screen for the TV: numbers in preparation and numbers ready to collect" src=".github/readme/pickup-light.png">
+      </picture>
+      <p align="center">Pickup screen</p>
+    </td>
+  </tr>
+  <tr>
+    <td>
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset=".github/readme/dashboard-dark.png">
+        <img alt="Daily summary: orders, revenue, average ticket, preparation time, best sellers and orders per hour" src=".github/readme/dashboard-light.png">
+      </picture>
+      <p align="center">Daily summary</p>
+    </td>
+    <td>
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset=".github/readme/floor-editor-dark.png">
+        <img alt="Floor plan editor with a table selected and its number, capacity, shape, size and rotation" src=".github/readme/floor-editor-light.png">
+      </picture>
+      <p align="center">Floor plan editor</p>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset=".github/readme/menu-dark.png">
+        <img width="300" alt="Public menu on a phone, with categories, photos and prices" src=".github/readme/menu-light.png">
+      </picture>
+      <p align="center">Public menu</p>
+    </td>
+    <td align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset=".github/readme/tracking-dark.png">
+        <img width="300" alt="Order tracking on a phone, with the number, the pickup code and the progress" src=".github/readme/tracking-light.png">
+      </picture>
+      <p align="center">Order tracking</p>
+    </td>
+  </tr>
+</table>
+
+The screenshots follow your GitHub theme. They are regenerated, like the GIF, with [`readme-screenshots.mjs`](apps/web/scripts/readme-screenshots.mjs).
+
+## Architecture
 
 ```mermaid
 flowchart LR
-  subgraph Clientes
-    C[Celular del cliente<br/>carta y seguimiento]
-    S[Personal<br/>caja, salón, cocina, admin]
-    TV[TV de retiro]
+  subgraph Clients
+    C[Customer's phone<br/>menu and tracking]
+    S[Staff<br/>cashier, floor, kitchen, admin]
+    TV[Pickup TV]
   end
 
   subgraph VPS["VPS (Docker)"]
-    CADDY[Caddy<br/>TLS y proxy]
+    CADDY[Caddy<br/>TLS and proxy]
     WEB[Next.js<br/>SSR + React Query]
     subgraph API["NestJS /api/v1"]
-      REST[Controladores REST<br/>Zod + guards por rol]
-      DOM[Servicios de dominio<br/>transiciones del pedido]
+      REST[REST controllers<br/>Zod + role guards]
+      DOM[Domain services<br/>order transitions]
       EV((EventEmitter2<br/>orders.changed))
-      GW[Gateway Socket.IO<br/>/realtime]
+      GW[Socket.IO gateway<br/>/realtime]
     end
     PG[(PostgreSQL<br/>Prisma)]
-    RD[(Redis<br/>caché de la carta)]
+    RD[(Redis<br/>menu cache)]
   end
+
+  R2[(Cloudflare R2<br/>images, backups)]
 
   C & S & TV --> CADDY
   CADDY -- "/" --> WEB
@@ -77,183 +136,267 @@ flowchart LR
   CADDY -- "/socket.io" --> GW
   WEB -- SSR --> REST
   REST --> DOM --> PG
-  DOM -. lecturas de carta .-> RD
-  DOM -- "después del commit" --> EV --> GW
+  DOM -. menu reads .-> RD
+  DOM -- "after commit" --> EV --> GW
   GW -. rooms .-> C & S & TV
+  REST -- "presigned URLs" --> R2
+  S -. direct upload .-> R2
 ```
 
-- El dominio no conoce Socket.IO: cada cambio de un pedido se publica como evento **después** de que la
-  transacción se confirma, y el gateway lo reparte por rooms.
-- `packages/shared` tiene los esquemas Zod, la máquina de estados, los nombres de eventos y rooms: la API y
-  la web validan y tipan con lo mismo.
+- **The domain knows nothing about Socket.IO:** each order change is published as an event **after** its transaction commits, and the gateway hands it out by room.
+- **One source of truth:** `packages/shared` holds the Zod schemas, the order state machine and the event and room names. The API and the web validate and type with the same code.
+- **Sessions:** a 15-minute JWT access token kept only in browser memory, and an opaque refresh token in an `httpOnly` cookie, stored as a hash and **rotated** on every use. Reusing a rotated token (outside a 30-second window) revokes every session.
+- **Private by default:** global guards require a session and check roles; `@Public()` opens an endpoint. The Socket.IO gateway validates the same JWT.
+- **Hardening:** rate limiting (stricter on login, refresh and public orders), Helmet, restricted CORS and a single error format, `{ statusCode, error, message, details? }`.
 
-## Caché
+## Data model
 
-Redis guarda por 5 minutos lo que se lee mucho y cambia poco: la carta por sucursal, los horarios y los listados
-de categorías, adicionales y productos. Cada escritura de carta, sucursales o restaurante invalida todo lo de ese
-restaurante antes de responder, así que un cambio de precio o de disponibilidad se ve en la lectura siguiente.
+The main entities. There are also tables for refresh tokens, special closures, daily order counters, and the links between users and branches and between products and modifier groups.
 
-- No se guardan pedidos, cocina, salón, sesiones ni usuarios; "abierto ahora" se calcula en cada pedido.
-- Es opcional: sin `REDIS_URL`, o si Redis se cae, la API lee de PostgreSQL. `/api/v1/health` muestra el estado
-  en `cache` (`ok`, `down` u `off`).
+```mermaid
+erDiagram
+  RESTAURANT ||--o{ BRANCH : ""
+  RESTAURANT ||--o{ USER : ""
+  RESTAURANT ||--o{ CATEGORY : ""
+  RESTAURANT ||--o{ MODIFIER_GROUP : ""
+  USER }o--o{ BRANCH : "works at"
+  BRANCH ||--o{ OPENING_HOUR : ""
+  BRANCH ||--o{ DINING_AREA : ""
+  DINING_AREA ||--o{ TABLE : ""
+  USER |o--o{ TABLE : "waits on"
+  TABLE ||--o{ TABLE_SESSION : "one open at a time"
+  CATEGORY ||--o{ PRODUCT : ""
+  PRODUCT ||--o{ PRODUCT_VARIANT : ""
+  PRODUCT }o--o{ MODIFIER_GROUP : offers
+  MODIFIER_GROUP ||--o{ MODIFIER_OPTION : ""
+  BRANCH ||--o{ BRANCH_PRODUCT_AVAILABILITY : ""
+  PRODUCT ||--o{ BRANCH_PRODUCT_AVAILABILITY : ""
+  BRANCH ||--o{ ORDER : ""
+  TABLE |o--o{ ORDER : ""
+  TABLE_SESSION |o--o{ ORDER : "adds up"
+  USER |o--o{ ORDER : "serves or creates"
+  ORDER ||--o{ ORDER_ITEM : ""
+  ORDER ||--o{ ORDER_STATUS_HISTORY : timeline
+  PRODUCT ||--o{ ORDER_ITEM : ""
+  PRODUCT_VARIANT |o--o{ ORDER_ITEM : ""
+  ORDER_ITEM ||--o{ ORDER_ITEM_MODIFIER : ""
+  MODIFIER_OPTION ||--o{ ORDER_ITEM_MODIFIER : ""
 
-## Tiempo real
+  ORDER {
+    int order_number "restarts every day"
+    date business_date
+    char pickup_code "4 characters"
+    uuid tracking_token
+    order_type type "DINE_IN or TAKEAWAY"
+    order_source source "QR, ONLINE or STAFF"
+    order_status status
+    payment_status payment_status
+    decimal total
+  }
+  ORDER_ITEM {
+    varchar product_name "copied when ordering"
+    decimal unit_price "copied when ordering"
+    smallint quantity
+    item_status status
+  }
+  TABLE {
+    varchar label
+    smallint capacity
+    table_shape shape
+    int pos_x
+    int pos_y
+    table_status status
+    varchar qr_token
+  }
+  TABLE_SESSION {
+    smallint guests
+    timestamptz opened_at
+    timestamptz closed_at
+  }
+  PRODUCT {
+    varchar name
+    decimal base_price
+    smallint prep_time_minutes
+    boolean is_available
+  }
+  BRANCH_PRODUCT_AVAILABILITY {
+    boolean is_available "overrides the product"
+  }
+```
 
-Socket.IO en el namespace `/realtime` (path `/socket.io`, mismo origen que la web).
+PostgreSQL enforces the rules that matter, not only the API:
 
-| Room                  | Quién entra                                  | Recibe                                              |
-| --------------------- | -------------------------------------------- | --------------------------------------------------- |
-| `branch:{id}:kitchen` | Cocina y admin, al conectar con su JWT       | `order.created`, `order.updated`, cambios de estado |
-| `branch:{id}:staff`   | Caja, mozos y admin, al conectar con su JWT  | Eventos de pedidos y de mesas de la sucursal        |
-| `branch:{id}:pickup`  | Pantalla de retiro, con `join` público       | `pickup.board_updated` (solo números)               |
-| `order:{token}`       | Página de seguimiento, con `join` y su token | `order.status_changed`                              |
+- A partial unique index allows a single open session per table.
+- An order number is unique per branch and business day.
+- `CHECK` constraints reject negative prices and totals, empty quantities, and pickup orders tied to a table.
+- Items keep the name and price from when they were ordered, so later menu changes never alter past orders.
 
-- El personal se autentica en el handshake (`auth.token`); si el token venció, el cliente lo renueva y
-  reconecta solo.
-- La web usa los eventos para invalidar las consultas de React Query. Si el socket se corta, aparece un
-  aviso, se vuelve a polling y al reconectar se refresca todo.
-
-## Sin conexión
-
-| Sin conexión                                                 | Qué pasa                                             |
-| ------------------------------------------------------------ | ---------------------------------------------------- |
-| Ver, recargar o reabrir pantallas ya usadas                  | Funciona con lo último guardado                      |
-| Cambiar estados en cocina, confirmar, entregar y cobrar      | Queda en cola y se envía al volver                   |
-| Pedido nuevo (personal o cliente)                            | Se bloquea; el ticket, el carrito y los datos quedan |
-| Mesas, cancelar, modificar ítems, entregar por código, admin | Necesita conexión                                    |
-
-- El estado sale de `/api/v1/health`, no solo del navegador: una red sin salida al servidor también es "sin
-  conexión".
-- Las pantallas las guarda el service worker (`public/sw.js`, solo en el build de producción); los datos
-  operativos, IndexedDB por 24 horas y hasta que la persona sale. Los tokens nunca se guardan.
-- La cola (`lib/outbox`) envía en orden, desde una sola pestaña y con la hora real de cada cambio. Si el
-  servidor rechaza uno, consulta el pedido: si ya está así lo da por hecho; si no, gana el servidor y el cambio
-  queda para revisar.
-- Tampoco salen solos los cambios de más de 30 minutos ni los cobros cuyo total cambió: piden "Enviar igual" o
-  "Descartar".
-
-## Demo viva
-
-Con `DEMO_MODE=true` la API simula al personal y a los clientes de las tres sucursales (`modules/demo`). Usa los
-mismos servicios que las pantallas, así que cada acción pasa por los permisos, queda en el historial y llega por
-socket.
-
-| Quién    | Qué hace solo                                                                              |
-| -------- | ------------------------------------------------------------------------------------------ |
-| Clientes | Piden online o por QR dentro del horario, con más movimiento al almuerzo y a la cena       |
-| Caja     | Confirma, rechaza algunos pedidos simulados, carga los de mostrador, cobra y entrega       |
-| Cocina   | Prepara ítem por ítem: la mayoría a tiempo, una parte con demora y nunca más de 38 minutos |
-| Mozos    | Abren mesas, toman el pedido, lo llevan, suman postres o bebidas y cierran cuando se cobró |
-
-- **Si alguien entra con un usuario, sus tareas pasan a ser manuales**: solo las de ese usuario. La simulación las
-  retoma cuando toca Salir o unos 20 minutos después de cerrar la pantalla. Administración no frena nada.
-- Los pedidos online de una persona real nunca se rechazan solos.
-- 20 minutos después del cierre se termina, cobra y entrega lo pendiente. Lo que esté a cargo de una persona queda
-  como ella lo deje.
-- **Reinicio diario**: a la medianoche de Argentina se borra todo, incluidas las imágenes subidas a R2, y se
-  vuelve a cargar el seed. Los IDs y los QR no cambian.
-
-## Estructura
+## Structure
 
 ```
 apps/
-  api/        NestJS: API REST /api/v1, gateway Socket.IO, Prisma, auth JWT + refresh rotativo
-  web/        Next.js: carta pública, seguimiento, pantalla de retiro y panel del personal (diseño "Mise")
-    e2e/      Playwright: flujo completo con cliente, caja, cocina y TV a la vez, y salón del mozo
+  api/          NestJS: REST API, Socket.IO gateway, Prisma, auth and live demo
+    prisma/     schema, migrations, seed and menu photos
+    test/       API e2e tests
+  web/          Next.js: public menu, tracking, pickup screen and staff panel
+    e2e/        Playwright: orders, floor, offline, installation and mobile
+    scripts/    generates the images in this README
 packages/
-  shared/     Enums, esquemas Zod, máquina de estados del pedido, eventos y rooms de tiempo real
-  config/     tsconfig y ESLint compartidos
-deploy/       Docker Compose de la VPS (Caddy + Postgres compartidos), deploy y backup
-Dockerfile    Imágenes de producción: api, migrate y web
+  shared/       enums, Zod schemas, order state machine, real-time events and rooms
+  config/       shared tsconfig and ESLint
+deploy/         Docker Compose for the VPS, Caddy, deploy and backup scripts
+Dockerfile      production images: api, migrate and web
 ```
 
-## Cómo correrlo
+## Installable apps (PWA)
 
-Requisitos: Node 22, pnpm 9 (`corepack enable`) y Docker.
+Each staff role and each branch menu is its own app, with its name, icon and home screen:
+
+| App                          | For       | Opens at                   | Manifest                                   |
+| ---------------------------- | --------- | -------------------------- | ------------------------------------------ |
+| Administración               | Admins    | `/admin`                   | `/apps/admin/app.webmanifest`              |
+| Caja                         | Cashiers  | `/caja`                    | `/apps/caja/app.webmanifest`               |
+| Salón                        | Waiters   | `/salon`                   | `/apps/salon/app.webmanifest`              |
+| Cocina                       | Cooks     | `/cocina`                  | `/apps/cocina/app.webmanifest`             |
+| Bodegón Tano, one per branch | Customers | `/r/[restaurant]/[branch]` | `/r/[restaurant]/[branch]/app.webmanifest` |
+
+- A banner offers to install the app of the current role or branch. **Instalar** opens the browser dialog; closing the banner hides it for 30 days on that device.
+- The staff menu also keeps an **Instalar app** button.
+- On iPhone and iPad, where a website cannot open the installation, the banner explains the steps: Compartir, then "Agregar a inicio".
+- The kitchen app opens in full screen and landscape, for a fixed tablet.
+- Installing requires HTTPS (or `localhost`) and grants no permissions: the API still controls access.
+
+## Offline
+
+| Without a connection                                       | What happens                                   |
+| ---------------------------------------------------------- | ---------------------------------------------- |
+| View, reload or reopen screens already used                | Works with the last saved data                 |
+| Change kitchen statuses, confirm, hand over and charge     | Queued and sent when the connection returns    |
+| New order (staff or customer)                              | Blocked; the ticket, cart and details are kept |
+| Tables, cancelling, editing items, handover by code, admin | Needs a connection                             |
+
+- Connectivity comes from `/api/v1/health`, not just the browser: a network that cannot reach the server also counts as offline.
+- The service worker (`public/sw.js`, production build only) stores the screens. Operational data stays in IndexedDB for 24 hours or until the person signs out. Tokens are never stored.
+- The queue (`lib/outbox`) sends in order, from a single tab and with the real time of each change. If the server rejects one, the app checks the order: if it is already in that state, the change counts as done; otherwise the server wins and the change is left for review.
+- Changes older than 30 minutes and payments whose total changed are not sent on their own: they ask for "Enviar igual" (send anyway) or "Descartar" (discard).
+
+## Realtime
+
+Socket.IO on the `/realtime` namespace (path `/socket.io`, same origin as the web).
+
+| Room                  | Who joins                                   | Receives                                         |
+| --------------------- | ------------------------------------------- | ------------------------------------------------ |
+| `branch:{id}:kitchen` | Kitchen and admin, on connecting with a JWT | `order.created`, `order.updated`, status changes |
+| `branch:{id}:staff`   | Cashier, waiters and admin, with a JWT      | Order and table events of the branch             |
+| `branch:{id}:pickup`  | Pickup screen, with a public `join`         | `pickup.board_updated` (numbers only)            |
+| `order:{token}`       | Tracking page, with a `join` and its token  | `order.status_changed`                           |
+
+- Staff authenticate in the handshake (`auth.token`). If the token has expired, the client renews it and reconnects on its own.
+- The web uses events to invalidate React Query data. If the socket drops, a notice appears and the app falls back to polling; on reconnecting, everything is refreshed.
+
+## Cache
+
+Redis keeps for 5 minutes what is read often and changes little: the menu per branch, opening hours, and the lists of categories, extras and products. Every write to the menu, branches or restaurant invalidates that restaurant's entries before responding, so a new price or availability shows on the next read.
+
+- Orders, kitchen, floor, sessions and users are never cached. "Open now" is computed on every request.
+- It is optional: without `REDIS_URL`, or if Redis goes down, the API reads from PostgreSQL. `/api/v1/health` reports it in `cache` (`ok`, `down` or `off`).
+
+## Live demo
+
+With `DEMO_MODE=true`, the API simulates the staff and customers of the three branches (`modules/demo`). It uses the same services as the screens, so every action goes through permissions, stays in the history and arrives over the socket.
+
+| Who       | What they do on their own                                                                   |
+| --------- | ------------------------------------------------------------------------------------------- |
+| Customers | Order online or by QR during opening hours, with peaks at lunch and dinner                  |
+| Cashiers  | Confirm, reject some simulated orders, enter counter orders, charge and hand over           |
+| Cooks     | Prepare item by item: most on time, some late, never over 38 minutes                        |
+| Waiters   | Open tables, take and serve orders, add desserts or drinks, and close once the bill is paid |
+
+- **When someone signs in, that user's tasks become manual**, and only theirs. The simulation takes over again on sign-out, or about 20 minutes after the screen is closed. Administrators pause nothing.
+- Online orders from real people are never rejected automatically.
+- Twenty minutes after closing time, everything pending is finished, charged and delivered, except what a person is handling.
+- **Daily reset:** at midnight in Argentina all data and uploaded images are deleted and the seed is loaded again. IDs and QR codes do not change.
+
+> `DEMO_MODE=true` deletes the demo restaurant's data and the uploaded images in its R2 folder. Do not turn it on over data you want to keep.
+
+## Local setup
+
+Requirements: Node 22, pnpm 9 (`corepack enable`) and Docker.
 
 ```bash
 pnpm install
 cp apps/api/.env.example apps/api/.env
 cp apps/web/.env.example apps/web/.env.local
-pnpm db:up          # PostgreSQL (bases gastronomico_dev y gastronomico_test) y Redis en Docker
-pnpm db:migrate     # aplica las migraciones
-pnpm db:seed        # tres sucursales, usuarios, carta con fotos y pedidos de los últimos 7 días
-pnpm dev            # web en http://localhost:3000, API en http://localhost:4000
+pnpm db:up          # PostgreSQL (gastronomico_dev and gastronomico_test) and Redis in Docker
+pnpm db:migrate     # applies the migrations
+pnpm db:seed        # three branches, users, menu and orders from the last 7 days
+pnpm dev            # web on http://localhost:3000, API on http://localhost:4000
 ```
 
-Si ya tenés otro PostgreSQL en el puerto 5432, creá un `.env` en la raíz con `POSTGRES_HOST_PORT=5435`
-y ajustá el puerto en `DATABASE_URL` / `DATABASE_URL_TEST` de `apps/api/.env`.
+If port 5432 is taken, create a `.env` in the root with `POSTGRES_HOST_PORT=5435` and change the port in `DATABASE_URL` and `DATABASE_URL_TEST` in `apps/api/.env`.
 
 - Swagger: http://localhost:4000/api/docs
 - Healthcheck: http://localhost:4000/api/v1/health
+- Menu photos are only loaded with R2 configured; everything else works without it.
+- Running the seed again deletes and recreates the demo restaurant.
 
-### Probar el flujo
+To see changes arrive live, open each screen in its own window:
 
-Abrí cada pantalla en una ventana distinta (o en otro navegador) para ver los cambios en vivo:
+| Screen        | URL                                                 | User      |
+| ------------- | --------------------------------------------------- | --------- |
+| Online menu   | http://localhost:3000/r/bodegon-tano/palermo        | None      |
+| Cashier       | http://localhost:3000/caja                          | `caja@`   |
+| Kitchen       | http://localhost:3000/cocina                        | `cocina@` |
+| Pickup screen | http://localhost:3000/pantalla/bodegon-tano/palermo | None      |
 
-| Pantalla           | URL                                                 |
-| ------------------ | --------------------------------------------------- |
-| Carta online       | http://localhost:3000/r/bodegon-tano/palermo        |
-| Carta con horarios | http://localhost:3000/r/bodegon-tano/belgrano       |
-| Caja               | http://localhost:3000/caja (usuario `caja@`)        |
-| Cocina             | http://localhost:3000/cocina (usuario `cocina@`)    |
-| Pantalla de retiro | http://localhost:3000/pantalla/bodegon-tano/palermo |
+The floor plans and table QR codes are in Administración, under **Salones y mesas**.
 
-El plano y los QR de cada salón están en Administración, Salones y mesas. Las fotos se cargan solo con R2
-configurado.
-
-| Sucursal  | Horario                                                                   |
+| Branch    | Opening hours                                                             |
 | --------- | ------------------------------------------------------------------------- |
-| Palermo   | Todos los días de 9:00 a 23:30                                            |
-| Belgrano  | Martes a domingo de 12:00 a 15:30 y de 19:30 a 23:30, cerrada por Navidad |
-| San Telmo | Todos los días de 12:00 a 23:00                                           |
+| Palermo   | Every day, 9:00 to 23:30                                                  |
+| Belgrano  | Tuesday to Sunday, 12:00 to 15:30 and 19:30 to 23:30, closed on Christmas |
+| San Telmo | Every day, 12:00 to 23:00                                                 |
 
-Para probar a cualquier hora, `SEED_ALWAYS_OPEN=true pnpm db:seed` carga las sucursales sin horarios. Para ver la
-demo moverse sola, `DEMO_MODE=true` en `apps/api/.env`.
+To test at any time, set `SEED_ALWAYS_OPEN=true` when running `pnpm db:seed`: the branches are loaded without opening hours. To watch the demo run on its own, set `DEMO_MODE=true` in `apps/api/.env`.
 
-### Usuarios demo
+## Demo users
 
-Todos usan la contraseña definida en `SEED_DEMO_PASSWORD` (por defecto `demo-almacen-2026`).
+They all share the password in `SEED_DEMO_PASSWORD` (`demo-almacen-2026` by default).
 
-| Rol            | Email                     | Entra a   |
-| -------------- | ------------------------- | --------- |
-| Administración | `admin@bodegontano.demo`  | `/admin`  |
-| Caja           | `caja@bodegontano.demo`   | `/caja`   |
-| Mozo           | `mozo@bodegontano.demo`   | `/salon`  |
-| Cocina         | `cocina@bodegontano.demo` | `/cocina` |
+| Role          | Email                     | Opens at  |
+| ------------- | ------------------------- | --------- |
+| Administrator | `admin@bodegontano.demo`  | `/admin`  |
+| Cashier       | `caja@bodegontano.demo`   | `/caja`   |
+| Waiter        | `mozo@bodegontano.demo`   | `/salon`  |
+| Cook          | `cocina@bodegontano.demo` | `/cocina` |
 
-Son los de Palermo, que además tiene `mozo2@` y `mozo3@`. En las otras sucursales, el nombre lleva el sufijo
-`.belgrano` o `.santelmo`: por ejemplo, `caja.belgrano@bodegontano.demo` o `mozo2.santelmo@bodegontano.demo`.
-
-Con `NEXT_PUBLIC_DEMO_PASSWORD` definida al compilar la web, el login muestra botones para entrar con un clic como
-Administración, Caja, Mozo o Cocina. Esa contraseña queda en el código público de la página: es solo para la demo.
-
-El admin ve las tres sucursales y cambia entre ellas desde el panel; el resto, solo las asignadas.
+- The administrator sees all three branches and switches between them in the panel. The others belong to Palermo, which also has `mozo2@` and `mozo3@`.
+- Users of the other branches add `.belgrano` or `.santelmo` to the name, such as `caja.belgrano@bodegontano.demo` or `mozo2.santelmo@bodegontano.demo`.
+- If `NEXT_PUBLIC_DEMO_PASSWORD` is set when building the web, the login shows one "Entrar como..." button per role. That password ends up in the page's public code: use it only for demos.
 
 ## Scripts
 
-| Comando                            | Qué hace                                                                      |
-| ---------------------------------- | ----------------------------------------------------------------------------- |
-| `pnpm dev`                         | Levanta shared (watch), API y web                                             |
-| `pnpm lint` / `pnpm typecheck`     | ESLint y TypeScript en todo el monorepo                                       |
-| `pnpm test`                        | Tests unitarios (Vitest)                                                      |
-| `pnpm test:e2e`                    | Tests e2e de la API (Supertest y socket.io-client) contra `gastronomico_test` |
-| `pnpm test:e2e:web`                | Playwright: QR, cocina y retiro de punta a punta (API en :4100, web en :3100) |
-| `pnpm build`                       | Build de producción                                                           |
-| `pnpm db:migrate` / `pnpm db:seed` | Migraciones y datos de demo                                                   |
+| Command                             | What it does                                      |
+| ----------------------------------- | ------------------------------------------------- |
+| `pnpm dev`                          | Runs shared (watch), API and web                  |
+| `pnpm build`                        | Production build                                  |
+| `pnpm lint` / `pnpm typecheck`      | ESLint and TypeScript across the monorepo         |
+| `pnpm format` / `pnpm format:check` | Formats or checks with Prettier                   |
+| `pnpm test`                         | Unit tests                                        |
+| `pnpm test:e2e`                     | API e2e tests against `gastronomico_test`         |
+| `pnpm test:e2e:web`                 | Browser e2e tests (API on port 4100, web on 3100) |
+| `pnpm db:up`                        | Starts PostgreSQL and Redis in Docker             |
+| `pnpm db:migrate` / `pnpm db:seed`  | Migrations and demo data                          |
 
-## Auth
+## Testing and CI
 
-- Access token JWT de 15 min, solo en memoria del navegador.
-- Refresh token opaco en cookie `httpOnly` + `SameSite=Lax` (+ `Secure` en producción), guardado como hash
-  y **rotado** en cada uso. Reusar un token ya rotado (fuera de una ventana de 30 s) revoca todas las sesiones.
-- Guards globales: `JwtAuthGuard` (con `@Public()` para excepciones) y `RolesGuard` (`@Roles(...)`).
-  El gateway de Socket.IO valida el mismo JWT en el handshake.
-- Rate limiting en login/refresh y endpoints públicos, Helmet, CORS restringido, errores con formato
-  `{ statusCode, error, message, details? }`.
+- **Unit (Vitest):** business rules in `packages/shared` (state machine, prices, opening hours, permissions), the demo simulation, and web components and logic, such as the offline queue.
+- **API e2e (Supertest and socket.io-client):** against a real PostgreSQL database, including sockets. The cache tests use a real Redis and are skipped without `REDIS_URL_TEST`.
+- **Browser e2e (Playwright):** an online order across customer, cashier, kitchen and TV at once; QR orders; the waiter's full table flow; offline use and sync; app installation; and the admin on a phone.
+- **CI (GitHub Actions):** every pull request and every push to `main` runs the format check, lint, typecheck, unit tests, API e2e, build and Playwright, with PostgreSQL and Redis as services.
 
-## Despliegue
+## Deploy
 
-Todo en Docker en una VPS compartida: Caddy y PostgreSQL comunes al portfolio, API y web del proyecto; CI/CD
-con GitHub Actions (lint, typecheck, tests unitarios, e2e de API, build y Playwright). Ver
-[deploy/README.md](deploy/README.md).
+Everything runs in Docker on a VPS shared with other portfolio projects, with Caddy handling HTTPS and a common PostgreSQL. Each push to `main` with green CI is deployed over SSH: new images, migrations and a final healthcheck. The database is backed up to R2 every day.
+
+Details in [deploy/README.md](deploy/README.md) (in Spanish).
