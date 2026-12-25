@@ -29,7 +29,7 @@ internet ─ 80/443 ─ │ portfolio-caddy ─┬─ gastronomico-web:3000     
 ## Primer despliegue
 
 ```bash
-git clone https://github.com/alexiscruz1403/sistema-gestion-gastronomico.git ~/apps/gastronomico
+git clone https://github.com/alexiscruz1403/bodegon-tano.git ~/apps/gastronomico
 cd ~/apps/gastronomico
 bash deploy/setup-vps.sh        # crea los .env y genera contraseñas/secretos sin mostrarlos
 bash deploy/deploy.sh           # infra + base del proyecto + build + migraciones + arranque
