@@ -1,5 +1,7 @@
 # CLAUDE.md
 
+Proyecto: **Bodegón Tano**. Repositorio: https://github.com/alexiscruz1403/bodegon-tano
+
 Contexto completo en `docs/SPEC.md` (local, no versionado). Diseño de pantallas en `design/mise/` (local).
 
 ## Comandos
